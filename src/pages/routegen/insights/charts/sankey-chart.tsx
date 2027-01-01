@@ -44,6 +44,7 @@ import {
   type SankeyLayout,
   sankeyExtent,
   sankeyLinkPath,
+  stepRange,
 } from './sankey-layout'
 import './sankey-chart.css'
 
@@ -170,14 +171,6 @@ const middleOf = ({ kind, index }: Shape, { nodes, links }: SankeyLayout) => {
   }
   const { sourceX, sourceY, targetX, targetY } = links[index]
   return { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 }
-}
-
-const stepRange = (nodes: readonly LaidOutNode[]) => {
-  const depths = nodes.map(node => node.stepDepth)
-  if (depths.length === 0) return { first: 0, last: 0, count: 0 }
-  const first = Math.min(...depths)
-  const last = Math.max(...depths)
-  return { first, last, count: last - first + 1 }
 }
 
 // The server sends the biggest first, and an element moved to a new rank restarts its draw-in.

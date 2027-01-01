@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { formatCount, formatWholeSpan, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { showsEnds } from './charts/path-marks'
 import { SankeyChart } from './charts/sankey-chart'
 import { StillCountingLine } from './charts/still-counting-line'
 import { type PathFigures, partOf, type SankeyGraph, sankeyIncompleteReason } from './user-flow'
@@ -179,9 +180,7 @@ export const PathContent = ({
           onLeaveOut={edits?.onLeaveOut}
         />
         {degraded ? <p className="mt-2 text-xs text-muted-foreground">{degraded}</p> : null}
-        {compact ? null : (
-          <Caption path={path} hasEnds={flow.nodes.some(({ ended = 0 }) => ended > 0)} hasSkippers={hasSkippers} />
-        )}
+        {compact ? null : <Caption path={path} hasEnds={showsEnds(flow.nodes, path)} hasSkippers={hasSkippers} />}
       </>
     )
   }

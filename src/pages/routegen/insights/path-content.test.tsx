@@ -73,6 +73,8 @@ describe('a tile', () => {
   })
 })
 
+const ONE_STEP = { ...VISITS, result: { ...VISITS.result, nodes: VISITS.result.nodes.slice(0, 2), links: [] } }
+
 describe('the line under the chart', () => {
   const caption = (answer: Answer) => {
     draw(answer)
@@ -128,6 +130,24 @@ describe('the line under the chart', () => {
   it('explains no grey where there is none', () => {
     const nodes = AFTER.result.nodes.map(node => ({ ...node, ended: 0n }))
     expect(caption({ ...AFTER, result: { ...AFTER.result, nodes } })).not.toContain('Grey')
+  })
+
+  // Nothing is drawn beside the outer column, unless it's the only one.
+  it.each([
+    ['from the start of a visit', VISITS, [true, true, false]],
+    ['in visits with a single step', ONE_STEP, [true]],
+    ['after an event', AFTER, [true, true, false]],
+    ['before one', BEFORE, [false, true, true]],
+    ['instead', DID_NOT, [true, true, false]],
+  ])('explains grey where some is drawn, and only there: %s', (_, answer, columns) => {
+    inBox(1000)
+    for (const [column, isDrawn] of columns.entries()) {
+      const nodes = answer.result.nodes.map(node => ({ ...node, ended: node.depth === column ? node.ended : 0n }))
+      const { container, unmount } = draw({ ...answer, result: { ...answer.result, nodes } })
+      const isExplained = container.textContent?.includes('Grey')
+      expect([column, container.querySelector('[data-end]') !== null, isExplained]).toEqual([column, isDrawn, isDrawn])
+      unmount()
+    }
   })
 })
 

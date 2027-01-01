@@ -5,7 +5,7 @@ import { getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
 import { stepName } from '../helpers'
 import { type PathFigures, type PathForm, partOf, type SankeyNodeDatum } from '../user-flow'
-import type { LaidOutNode } from './sankey-layout'
+import { type LaidOutNode, stepRange } from './sankey-layout'
 
 // What a flow draws beside its steps and bands: how far each column is from the event, what share of everybody a step
 // has, and a grey end where nothing follows for some of them. From the start of a visit it's about visits, not people.
@@ -129,6 +129,16 @@ const END_LENGTH = 46
 // An end that is lower than its words has none.
 const NAMED_END = 14
 
+// The names of the outer column take the room of its ends. A column on its own has them on the other side.
+const hasRoomForEnd = ({ stepDepth }: SankeyNodeDatum, { form }: PathFigures, { first, last }: Columns) =>
+  first === last || stepDepth !== (form === 'before' ? first : last)
+
+/** Whether the chart of a flow has a grey end at any step. */
+export const showsEnds = (nodes: readonly SankeyNodeDatum[], path: PathFigures) => {
+  const columns = stepRange(nodes)
+  return nodes.some(node => (node.ended ?? 0) > 0 && hasRoomForEnd(node, path, columns))
+}
+
 /** The grey end of a node, on the side where some of its people have no other step. */
 export const PathNodeEnd = ({
   node,
@@ -141,12 +151,10 @@ export const PathNodeEnd = ({
   columns: Columns
   paints: string
 }) => {
-  const { x, y, width, height, value, ended = 0, stepDepth } = node
+  const { x, y, width, height, value, ended = 0 } = node
   const isBefore = path.form === 'before'
-  // Beside the outer column are the names of its steps. A column on its own has them on its left, as every first one.
-  const isOuter = columns.first < columns.last && stepDepth === (isBefore ? columns.first : columns.last)
   const tall = value > 0 ? (height * ended) / value : 0
-  if (tall < 1 || (isOuter && !isPickedNode(node))) return null
+  if (tall < 1 || !hasRoomForEnd(node, path, columns)) return null
 
   const share = partOf(ended, path.drawn)
   return (
