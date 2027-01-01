@@ -1,12 +1,18 @@
 import { t } from '@lingui/core/macro'
 import type { PrimitiveAtom } from 'jotai'
-import { useAtom } from 'jotai'
-import { type ReactNode, useCallback } from 'react'
+import { useAtom, useAtomValue } from 'jotai'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { canSaveEventAtom } from '@/data/saved-events.atoms'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
+import { savedKind } from '@/lib/saved-events'
+import { asSaved } from './as-saved'
 import { EventQueryRow } from './event-query-row'
 import { DisabledAddChip, EventChip } from './pickers'
+import { SavedEventForm } from './saved-event-form'
 
 const EMPTY_EVENTS: EventNameMeta[] = []
 const SERIES_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -74,6 +80,35 @@ export const EventFilterBar = ({
     [allowAnyEvent, setEntries],
   )
 
+  const canSave = useAtomValue(canSaveEventAtom)
+  // The form of a new saved event, and what it was opened from: a row, or the control that adds one.
+  const [making, setMaking] = useState<{ name: string; row?: EventFilterEntry } | null>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const adding = useRef<HTMLDivElement>(null)
+  const makeSaved = useCallback((name: string, row?: EventFilterEntry) => setMaking({ name, row }), [])
+  // One form at a time, since another would take away what is typed in it.
+  const onNewSaved = offersSaved && canSave && !making ? makeSaved : undefined
+
+  const pickSaved = (saved: SavedEvent) => {
+    // The chart can have become one that takes none.
+    if (!offersSaved) return
+    const start = making?.row
+    setEntries(prev => {
+      if (start && prev.some(({ id }) => id === start.id)) {
+        return prev.map(entry => (entry.id === start.id ? asSaved(entry, saved, start) : entry))
+      }
+      const hasRoom = maxEvents === undefined || prev.length < maxEvents
+      return hasRoom ? [...prev, createEntry(savedKind(saved))] : prev
+    })
+  }
+
+  const closeForm = () => {
+    const row = entries.findIndex(({ id }) => id === making?.row?.id)
+    flushSync(() => setMaking(null))
+    const from = row < 0 ? adding.current : bar.current?.children[row]
+    from?.querySelector('button')?.focus()
+  }
+
   let addControl: ReactNode = null
   if (canAdd) {
     addControl = (
@@ -87,6 +122,7 @@ export const EventFilterBar = ({
         getEventColor={getEventColor}
         unseen={unseen}
         offersSaved={offersSaved}
+        onNewSaved={onNewSaved}
       />
     )
   } else if (capReason) {
@@ -94,7 +130,7 @@ export const EventFilterBar = ({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div ref={bar} className="flex flex-col gap-1.5">
       {entries.map((entry, i) => (
         <EventQueryRow
           key={entry.id}
@@ -114,11 +150,13 @@ export const EventFilterBar = ({
           getEventColor={getEventColor}
           unseen={unseen}
           offersSaved={offersSaved}
+          onNewSaved={onNewSaved}
         />
       ))}
+      {making && <SavedEventForm start={making} onSaved={pickSaved} onClose={closeForm} />}
       {extraRows}
       {(addControl || addActions) && (
-        <div className="flex items-center gap-2">
+        <div ref={adding} className="flex items-center gap-2">
           {showLetters && entries.length > 0 && <span className="w-7" />}
           {addControl}
           {addActions}

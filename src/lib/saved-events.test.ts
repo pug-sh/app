@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
-import { eventNamer, findSaved, hasSavedEvent, isSavedKind, kindsOf, liveOnes, savedKind } from './saved-events'
+import { eventNamer, findSaved, hasSavedEvent, isSavedKind, kindsOf, liveOnes, savedKind, usedIn } from './saved-events'
 
 const saved = [SIGNED_UP, OLD_TRIAL]
 const ELSEWHERE = '@d5l0a1b2c3d4e5f6g7ha'
@@ -42,6 +42,15 @@ describe('a saved event in a chart', () => {
     expect(liveOnes(saved)).toEqual([SIGNED_UP])
     expect(liveOnes(null)).toEqual([])
   })
+})
+
+it.each([
+  [{}, ''],
+  [{ tileCount: 1 }, '1 tile'],
+  [{ linkCount: 2 }, '2 links'],
+  [{ tileCount: 3, linkCount: 1 }, '3 tiles and 1 link'],
+])('says where a saved event is used: %o', (counts, said) => {
+  expect(usedIn(create(SavedEventSchema, counts))).toBe(said)
 })
 
 describe('the name of an event in a chart', () => {

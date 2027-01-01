@@ -6,6 +6,7 @@ import ApiKeys from './api-keys'
 import { DeleteProject } from './delete-project'
 import General from './general'
 import OwnDomain from './own-domain'
+import { SavedEvents } from './saved-events'
 
 const ProjectSettings = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -20,6 +21,7 @@ const ProjectSettings = () => {
       <General project={project} />
       <ApiKeys {...apiKeys} />
       <OwnDomain publicKey={loading || error ? undefined : publicKeyOf(keys)} />
+      <SavedEvents />
       <Can action="delete" resource="project">
         <DeleteProject project={project} />
       </Can>

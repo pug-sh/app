@@ -1,7 +1,8 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { formatList } from './intl'
 
 /** The project's saved events, or nothing while they aren't known. */
 export type Saved = readonly SavedEvent[] | null | undefined
@@ -20,6 +21,13 @@ export const findSaved = (kind: string, saved: Saved) => saved?.find(each => sav
 
 /** Those that can be picked. The list has the deleted ones too, by name alone. */
 export const liveOnes = (saved: Saved) => saved?.filter(({ deleteTime }) => !deleteTime) ?? []
+
+const tiles = (count: number) => plural(count, { one: '# tile', other: '# tiles' })
+const links = (count: number) => plural(count, { one: '# link', other: '# links' })
+
+/** Where a saved event is used, in words: "3 tiles and 1 link". '' for nowhere. */
+export const usedIn = ({ tileCount, linkCount }: SavedEvent) =>
+  formatList([tileCount > 0 && tiles(tileCount), linkCount > 0 && links(linkCount)].filter(used => used !== false))
 
 /**
  * The names of the events that a chart's event stands for: its own, or those that a saved one counts. None for one that
