@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check, History, Loader2, Plus, Trash2, Users, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { InvitationStatus, type OrgInvitation, type OrgMember, OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -54,6 +54,16 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map(s => s[0]?.toUpperCase() ?? '')
     .join('')
+
+// Stays for a moment. It goes sooner with its row, or as the next change starts, and takes its timer along.
+const RoleSaved = ({ onOver }: { onOver: () => void }) => {
+  const over = useEffectEvent(onOver)
+  useEffect(() => {
+    const timer = setTimeout(over, 1500)
+    return () => clearTimeout(timer)
+  }, [])
+  return <Check className="w-3.5 h-3.5 text-positive" />
+}
 
 // As tall as a member's row.
 const SkeletonMember = () => (
@@ -172,9 +182,6 @@ const Members = () => {
     try {
       await orgsRPC.updateMemberRole({ orgId: org.id, customerId, role })
       setRoleStatus(s => ({ ...s, [customerId]: 'saved' }))
-      // Clear the check after a beat, but only if a newer change hasn't put this
-      // row back into 'saving', so a stale timer can't wipe an in-flight save.
-      setTimeout(() => setRoleStatus(s => (s[customerId] === 'saved' ? omitKey(s, customerId) : s)), 1500)
     } catch (err) {
       show(member.role)
       setRoleStatus(s => omitKey(s, customerId))
@@ -310,7 +317,7 @@ const Members = () => {
                           {roleStatus[m.customerId] === 'saving' ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
                           ) : (
-                            <Check className="w-3.5 h-3.5 text-positive" />
+                            <RoleSaved onOver={() => setRoleStatus(s => omitKey(s, m.customerId))} />
                           )}
                         </span>
                       )}

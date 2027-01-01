@@ -1,9 +1,9 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { renderToString } from 'react-dom/server'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   InvitationStatus,
   OrgInvitationSchema,
@@ -91,6 +91,47 @@ describe('the list', () => {
 
     refuse()
     await waitFor(() => expect(role.textContent).toContain('Member'))
+  })
+
+  describe('with a new role saved', () => {
+    const saved = () => document.querySelector('.lucide-check.text-positive')
+    const wait = (ms: number) => act(async () => void vi.advanceTimersByTime(ms))
+    const pickRole = async (name: string) => {
+      await act(async () => void fireEvent.click(screen.getByRole('combobox')))
+      const option = screen.getByRole('option', { name })
+      fireEvent.pointerDown(option)
+      await act(async () => void fireEvent.click(option))
+    }
+
+    beforeEach(() => {
+      updateMemberRole.mockResolvedValue({})
+      listMembers.mockResolvedValue({ members: [member('ana')] })
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('marks it for a moment, and the next one for as long', async () => {
+      await act(async () => void renderMembers())
+      await pickRole('Admin')
+      expect(saved()).toBeTruthy()
+      await wait(1000)
+      await pickRole('Viewer')
+      await wait(1499)
+      expect(saved()).toBeTruthy()
+      await wait(1)
+      expect(saved()).toBeNull()
+    })
+
+    it('leaves no timer behind', async () => {
+      await act(async () => void renderMembers())
+      await pickRole('Admin')
+      await wait(1000) // The select's own are over by then.
+      expect(saved()).toBeTruthy()
+      cleanup()
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 
   it('takes a new invitation in place', async () => {
