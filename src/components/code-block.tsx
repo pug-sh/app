@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Copy } from 'lucide-react'
 import { useMemo } from 'react'
 import { highlight, type LanguageName } from 'sugar-high'
@@ -10,18 +11,25 @@ import { cn } from '@/lib/utils'
 // like the docs' own "fill this in" convention, so a copy taken mid-load is indistinguishable from a finished snippet and
 // fails only once it is running in the user's app.
 //
+// `prominent` is for a page whose point is the code. It is set larger, and Copy is always there and says its name, greyed
+// out where it would be withheld.
+//
 // `marked` matches the lines that stand out, such as those to add to code that is there already.
 const CodeBlock = ({
   code,
   lang,
   copyable = true,
   context,
+  onCopy,
+  prominent,
   marked,
 }: {
   code: string
   lang?: LanguageName
   copyable?: boolean
   context?: string
+  onCopy?: () => void
+  prominent?: boolean
   marked?: RegExp
 }) => {
   const { copied, copy } = useCopyToClipboard()
@@ -36,13 +44,25 @@ const CodeBlock = ({
     const tinted = (line: string) => line.replace('sh__line', 'sh__line bg-primary/10')
     return lines.map((line, i) => (marked?.test(own[i]) ? tinted(line) : line)).join('\n')
   }, [code, lang, marked])
+  const press = async () => {
+    if (await copy(code, context)) onCopy?.()
+  }
+  const icon = copied ? <Check className="h-3 w-3 text-positive" /> : <Copy className="h-3 w-3" />
   return (
-    <div className="group relative">
+    <div
+      className={cn(
+        'group relative',
+        prominent &&
+          '@container rounded-lg border border-border/50 bg-(--ground) [--ground:color-mix(in_oklab,var(--muted)_50%,var(--background))]',
+      )}
+    >
       <pre
         translate="no"
         className={cn(
-          'sugar-high overflow-x-auto rounded-md border border-border/50 bg-muted/50 font-mono text-xs leading-relaxed',
-          marked ? 'py-3' : 'p-3 pr-10',
+          'sugar-high overflow-x-auto font-mono leading-relaxed',
+          prominent
+            ? 'rounded-lg p-4 pr-14 text-xs @lg:pr-24 @lg:text-[0.8125rem]'
+            : cn('rounded-md border border-border/50 bg-muted/50 text-xs', marked ? 'py-3' : 'p-3 pr-10'),
         )}
       >
         <code
@@ -52,15 +72,35 @@ const CodeBlock = ({
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </pre>
-      {copyable && (
+      {prominent && (
+        <>
+          {/* A line too long for the panel fades out at its edge, and sooner where the button is. */}
+          <span className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-lg bg-linear-to-l from-(--ground) to-transparent print:hidden" />
+          <div className="pointer-events-none absolute top-0 right-0 rounded-tr-lg bg-linear-to-l from-(--ground) from-70% to-transparent pt-3 pr-3 pb-1 pl-8 print:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!copyable}
+              onClick={press}
+              className="pointer-events-auto dark:bg-muted"
+            >
+              {icon}
+              <span className="@max-lg:sr-only">
+                <Trans>Copy</Trans>
+              </span>
+            </Button>
+          </div>
+        </>
+      )}
+      {copyable && !prominent && (
         <Button
           variant="ghost"
           size="icon-xs"
           aria-label={t`Copy`}
-          onClick={() => copy(code, context)}
+          onClick={press}
           className="absolute right-1.5 top-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:bg-muted any-pointer-coarse:opacity-100 print:hidden"
         >
-          {copied ? <Check className="h-3 w-3 text-positive" /> : <Copy className="h-3 w-3" />}
+          {icon}
         </Button>
       )}
     </div>

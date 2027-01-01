@@ -292,6 +292,28 @@
   }
 }
 
+/* The signal between an app and Pug on the setup screen: a bar of it, which rises and sinks again when played back and
+   forth, and the ring it leaves around Pug. */
+@keyframes signal-bar {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes signal-ring {
+  from {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
 /* sugar-high palette for the SDK setup snippets. Everything reads theme tokens: keyword, string
    and class have their own (syntax-*), solved against the snippet's bg-muted/50 ground. */
 .sugar-high {
