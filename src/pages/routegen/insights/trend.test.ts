@@ -63,8 +63,23 @@ describe('seriesTrends', () => {
 
   it('takes one step to a new level for no trend', () => {
     expect(trendOf(days(28, day => (day > 13 ? 140 : 100)))?.clear).toBe(false)
-    expect(trendOf([100, 140, 150], MONTH)?.clear).toBe(false)
-    expect(trendOf([100, 130, 150], MONTH)?.clear).toBe(true)
+    expect(trendOf([100, 115, 175, 190], WEEK)?.clear).toBe(false)
+    expect(trendOf([100, 120, 170, 190], WEEK)?.clear).toBe(true)
+  })
+
+  // A line takes two of its points, so four weeks leave two to judge it by, and three months leave one.
+  it('asks more of four weeks and of three months', () => {
+    const upAndDown = trendOf([100, 130, 120, 150], WEEK)
+    expect(upAndDown?.clear).toBe(false)
+    expect(upAndDown?.growth).toBeCloseTo(0.12, 2)
+    expect(trendOf([100, 112, 118, 133], WEEK)?.clear).toBe(true)
+
+    expect(trendOf([100, 130, 150], MONTH)?.clear).toBe(false)
+    expect(trendOf([100, 120, 144], MONTH)?.clear).toBe(true)
+  })
+
+  it('asks no more of five weeks than of twelve', () => {
+    expect(trendOf([100, 130, 120, 150, 145], WEEK)?.clear).toBe(true)
   })
 
   it('takes days that drift about for no trend', () => {

@@ -354,7 +354,7 @@ export const InsightsContent = memo(function InsightsContent({
   onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
-  // What of a flow of people can be changed in its chart. A tile has none.
+  // What of a user flow can be changed in its chart. A tile has none.
   pathEdits?: PathEdits
   // Whether the funnel that led to a flow of people doesn't count all of them.
   hasSkippers?: boolean
@@ -562,14 +562,15 @@ export const InsightsContent = memo(function InsightsContent({
   // say so.
   const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
 
-  // The paths of an event are empty where nobody did it.
+  // The paths of an event are empty where nobody did it, and visits where there was no event.
   const path = userFlow?.path
+  const isOfEvent = path !== undefined && path.form !== 'start'
   const countsTransitions = showUserFlow && !path
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
     if ((byPosition || path?.form === 'between') && !emptyQualifier) return t`Nobody did the first event in this period`
-    if (path && !emptyQualifier) return t`Nobody did this event in this period`
+    if (isOfEvent && !emptyQualifier) return t`Nobody did this event in this period`
     if (emptyQualifier === 'both') {
       return countsTransitions
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`

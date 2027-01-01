@@ -56,7 +56,7 @@ export const StatTile = ({
 }: {
   // Its place in its row, which its color goes by in a theme that gives each tile one.
   index: number
-  label: string
+  label: ReactNode
   description?: string
   // SEGMENTATION for the headline and TRENDS for the sparkline, over the same measure and filters.
   scalarQuery: QueryRequest
@@ -163,7 +163,7 @@ export const StatTileView = ({
   onRetry,
 }: {
   index: number
-  label: string
+  label: ReactNode
   description?: string
   formatValue: (value: number) => string
   lowerIsBetter?: boolean

@@ -1,5 +1,5 @@
 import { isFieldSet } from '@bufbuild/protobuf'
-import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { plural, select, t } from '@lingui/core/macro'
 import {
   type Annotation,
@@ -12,12 +12,14 @@ import {
 import { Exclusion } from '@/api/genproto/shared/findings/v1/findings_pb'
 import {
   AggregationType,
+  Granularity,
   type InsightQuerySpec,
   InsightType,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { DAY_MS, formatSpan, HOUR_MS, rangeMs, startsDay } from './note-ranges'
 
@@ -51,6 +53,23 @@ const COUNTS = [AggregationType.UNSPECIFIED, AggregationType.TOTAL, AggregationT
 // Whether a chart's one figure is a count, the only kind that the server calls usual or not.
 export const isCount = ({ events, session }: InsightQuerySpec) =>
   session ? session.metric === SessionMetric.SESSIONS : events.every(({ aggregation }) => COUNTS.includes(aggregation))
+
+// Whether the server compares exactly one hour, day or week of a chart: a person's range, or the 7 days after a note,
+// once they are over. There it goes by the range that the chart draws.
+export const isOneBucket = ({ origin, startTime, endTime }: Annotation, timeZone: string, now: Date) => {
+  if (!startTime) return false
+  const start = timestampDate(startTime)
+  const end = endTime ? timestampDate(endTime) : start
+  const startsOne = (time: Date, by: Granularity) => floorToZoneBucket(time, by, timeZone).getTime() === time.getTime()
+  if (origin === Origin.PERSON && end > start) {
+    return [Granularity.HOUR, Granularity.DAY, Granularity.WEEK].some(
+      by => startsOne(start, by) && nextZoneBucket(start, by, timeZone)?.getTime() === end.getTime(),
+    )
+  }
+  // Not 168 hours on: a week in which the clocks change is an hour longer or shorter.
+  const weekEnd = startsOne(end, Granularity.WEEK) ? nextZoneBucket(end, Granularity.WEEK, timeZone) : null
+  return weekEnd !== null && now >= weekEnd
+}
 
 // What was compared: the week after a note, as much of it as has passed, or the day, the days or the hours of a range.
 type Shape = 'week' | 'part' | 'day' | 'days' | 'hours'
@@ -93,11 +112,14 @@ const labelBefore = (shape: Shape, place: number, weeks: number, ofSurge: boolea
   }
 }
 
-// By the range of the weeks that count, as the server judges it.
-const judge = (figure: number, kept: number[], usual: boolean) => {
+// Which side of the usual a figure is on. The server says whether it is usual, and highest is the most that would be.
+const judge = (figure: number, highest: number, usual: boolean) => {
   if (usual) return 'usual'
-  return figure > Math.max(...kept) ? 'more' : 'fewer'
+  return figure > highest ? 'more' : 'fewer'
 }
+
+const sayVerdictAlone = (verdict: ReturnType<typeof judge>) =>
+  t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}.`
 
 // weeks are those that count: how many, whether that is all of them, and how long ago each was where they lie apart. A
 // range of over a week is compared with ones further back, so that none overlap. After that list, its last number picks
@@ -185,12 +207,23 @@ export const comparisonWords = (
   const [value, before] = formatValues([figureOf(after), figureOf(nearest)], format, 'full')
   const closing: string[] = []
   if (isFieldSet(comparison, ComparisonSchema.field.usual)) {
-    const counts = kept.map(figureOf)
-    const range = [Math.min(...counts), Math.max(...counts)].map(count => formatValue(count, format, 'full'))
-    const ago = formatList(kept.map(window => i18n.number(weeksBack(window))))
-    const last = weeksBack(kept[kept.length - 1])
-    const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined, last }
-    closing.push(sayVerdict(judge(after.value, counts, usual), weeks, range))
+    // The server goes by the range that the chart draws there, or without one by the weeks that count.
+    const isOfChart = isFieldSet(comparison, ComparisonSchema.field.usualHigh)
+    const counts = isOfChart ? [comparison.usualLow, comparison.usualHigh] : kept.map(figureOf)
+    const [lowest, highest] = [Math.min(...counts), Math.max(...counts)]
+    const [low, high] = [lowest, highest].map(count => formatValue(count, format, 'full'))
+    const verdict = judge(after.value, highest, usual)
+    if (!usual && lowest <= after.value && after.value <= highest) {
+      // Pug noted a fall there. Beside its range the figure would read as an ordinary one.
+      closing.push(sayVerdictAlone(verdict))
+    } else if (isOfChart) {
+      closing.push(sayVerdictAlone(verdict), t`Usually ${low} to ${high}.`)
+    } else {
+      const ago = formatList(kept.map(window => i18n.number(weeksBack(window))))
+      const last = weeksBack(kept[kept.length - 1])
+      const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined, last }
+      closing.push(sayVerdict(verdict, weeks, [low, high]))
+    }
   }
   if (place > 0) closing.push(sayLeftOut(earlier[0], isApart ? weeksBack(earlier[0]) : undefined))
   return {
