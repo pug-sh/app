@@ -5610,7 +5610,6 @@ msgstr "时长"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/filter-bar.tsx
 msgid "Duration"
 msgstr "时长"
@@ -8547,6 +8546,10 @@ msgstr "当前从新到旧排序，点击改为从旧到新"
 msgid "Next 24 hours"
 msgstr "随后24小时"
 
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Next page"
+msgstr "下一个页面"
+
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 msgid "Next replay"
 msgstr "下一个回放"
@@ -9644,14 +9647,9 @@ msgstr "页面"
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/filter-bar.tsx
 msgid "Page"
 msgstr "页面"
-
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-msgid "Page loads"
-msgstr "页面加载"
 
 #: src/components/event-cards/sections.ts
 msgid "Page title"
@@ -10185,6 +10183,10 @@ msgstr "点击了“{name}”"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Previous best"
 msgstr "此前最高"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Previous page"
+msgstr "上一个页面"
 
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -11756,7 +11758,6 @@ msgid "Show more"
 msgstr "显示更多"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
-#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Show more events"
 msgstr "显示更多事件"
 
@@ -12330,7 +12331,6 @@ msgstr "开始"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgctxt "when a session began"
 msgid "Started"
 msgstr "开始时间"
