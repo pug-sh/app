@@ -21,6 +21,7 @@ Number formats, analysis options, filters and the links out of a tile are in `in
 - Sharing reads the dashboard again first: `Update` overwrites the name and defaults, and checks no version.
 - A tile shows its own placeholder until its first answer (`pending`): a bar for a figure, a block for anything else.
 - **A tile asks for its answer once the page has scrolled near it** (`useNearScreen`), and until then prints a line saying so. It is `held`, not mounted later, or it wouldn't know of a Refresh that came before and would take a stored answer. A board's filters hold one that divides by another event too, until it's known which of them that event can take (`insights.md`). Its notes are read at once all the same, since a link to a note looks for it in every tile, and a page opened by such a link holds nothing back: the note's numbers need its chart's answer. A public link has its results in hand and holds no tile back, only the tables of a large split retention (`insights.md`).
+- **On a range that is too short for its weeks or months, a dashboard goes by day** (`isShortFor`), but never on the range it was saved with. A tile whose number would mean something else by day keeps its own, which `keepsGranularity` (`board-granularity.ts`) alone decides. A granularity that somebody picked holds for every tile, and only such a one is in the address.
 
 ## Stored answers
 
