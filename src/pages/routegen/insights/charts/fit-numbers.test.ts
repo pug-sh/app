@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { fitNumbers } from './fit-numbers'
 
-// As summary-stats.tsx works them out for plain counts, whose longest line takes 180px with its whole name.
-const EVENTS = { named: false, column: 144, withTrend: 144, line: 128, wholeLine: 180 }
-const SPLIT = { named: true, column: 128, withTrend: 128, line: 128, wholeLine: 180 }
+// As they are worked out for plain counts, whose longest line takes 180px with its whole name.
+const EVENTS = { named: false, column: 144, withTrend: 144, line: 128, wholeLine: 180, list: 176, chart: 184 }
+const SPLIT = { ...EVENTS, named: true, column: 128, withTrend: 128 }
 
 const HALF = { width: 438, height: 238 }
 const THIRD = { width: 276, height: 238 }
@@ -85,6 +85,13 @@ describe('numbers that no longer fit above the chart', () => {
     expect(fit({ width, height: 238 }, { ...EVENTS, count: 9 }).form).toBe(form)
   })
 
+  it('need more of it where they are long, and so does the chart', () => {
+    const formAt = (width: number, longer: Partial<typeof EVENTS>) =>
+      fit({ width, height: 238 }, { ...EVENTS, ...longer, count: 9 }).form
+    expect([399, 400].map(width => formAt(width, { list: 200 }))).toEqual(['lines', 'beside'])
+    expect([411, 412].map(width => formAt(width, { chart: 220 }))).toEqual(['lines', 'beside'])
+  })
+
   it('stay above a chart that needs the width, in two fifths of the height', () => {
     const above = { canStandBeside: false }
     expect(fit(HALF, { ...EVENTS, count: 6 }, above)).toEqual({ form: 'lines', columns: 2, shown: 6 })
@@ -149,5 +156,10 @@ describe('a later answer to the same question', () => {
   it('leaves it beside the chart, or in its lines, also once it would fit as ever', () => {
     expect(fit(HALF, { ...SPLIT, count: 9 }, { kept: 'beside' })).toEqual({ form: 'beside', shown: 7 })
     expect(fit(THIRD, { ...SPLIT, count: 8 }, { kept: 'lines' })).toEqual({ form: 'lines', columns: 2, shown: 5 })
+  })
+
+  it('leaves it there as well where its numbers are longer now, or shorter', () => {
+    expect(fit(HALF, { ...SPLIT, list: 260, count: 13 }, { kept: 'beside' }).form).toBe('beside')
+    expect(fit(HALF, { ...SPLIT, count: 13 }, { kept: 'lines' }).form).toBe('lines')
   })
 })

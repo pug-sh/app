@@ -42,8 +42,8 @@ const THIRD = { width: 276, height: 238 }
 
 const DAYS = 21
 const dayOf = (day: number) => timestampFromDate(new Date(Date.UTC(2026, 5, day + 1)))
-const points = (size: number) =>
-  Array.from({ length: DAYS }, (_, day) => ({ time: dayOf(day), value: size + (day % 3) }))
+const points = (size: number, times = 1) =>
+  Array.from({ length: DAYS }, (_, day) => ({ time: dayOf(day), value: (size + (day % 3)) * times }))
 const nameOf = (index: number) => `event_${index + 1}`
 const upTo = (count: number) => Array.from({ length: count }, (_, index) => index)
 
@@ -57,10 +57,14 @@ const specOf = (events: number, by?: string, aggregations: AggregationType[] = [
     })),
     breakdowns: by ? [{ property: by }] : [],
   })
-const ofEvents = (events: number): ComponentProps<typeof InsightTileView>['result'] => ({
+const ofEvents = (events: number, times?: number): ComponentProps<typeof InsightTileView>['result'] => ({
   case: 'trends',
   value: create(TrendsResultSchema, {
-    series: upTo(events).map(index => ({ eventKind: nameOf(index), eventIndex: index, points: points(index + 1) })),
+    series: upTo(events).map(index => ({
+      eventKind: nameOf(index),
+      eventIndex: index,
+      points: points(index + 1, times),
+    })),
   }),
 })
 const ofValues = (values: number): ComponentProps<typeof InsightTileView>['result'] => ({
@@ -213,6 +217,48 @@ describe('the numbers of a tile', () => {
     draw({ ...split(13), view: DashboardTileViewMode.PIE })
     expect(form()).toBe('beside')
     expect(names().slice(0, 2)).toEqual(['City 1', 'City 2'])
+  })
+
+  // They are on the labels of the chart too, which would take the width from its lines.
+  it('stay above the chart where long words around them leave no room beside it', () => {
+    const options = { prefix: 'about ', suffix: ' orders' }
+    const formOf = (tile: Tile) => {
+      draw({ ...events(9), ...tile })
+      const place = form()
+      document.body.replaceChildren()
+      return place
+    }
+    expect(formOf({ options })).toBe('lines')
+    expect(formOf({ options: { suffix: ' users' } })).toBe('beside')
+    expect(formOf({ options, room: { width: 757, height: 238 } })).toBe('beside')
+  })
+
+  // What is said of them, as "per day" of people, takes the room of their names as well.
+  it('go in one column where two would leave nothing of their names', () => {
+    const columnsOf = (aggregation: AggregationType) => {
+      draw({
+        ...events(
+          5,
+          upTo(5).map(() => aggregation),
+        ),
+        result: ofEvents(5, 1000),
+        room: THIRD,
+      })
+      const columns = numbers()?.style.gridTemplateColumns
+      document.body.replaceChildren()
+      return columns
+    }
+    expect(columnsOf(AggregationType.TOTAL)).toBe('repeat(2, minmax(0, 1fr))')
+    expect(columnsOf(AggregationType.UNIQUE_USERS)).toBe('repeat(1, minmax(0, 1fr))')
+  })
+
+  it('stand beside a pie all the same, which has no labels to the left of it', () => {
+    const tile = { ...split(13), options: { prefix: 'about ', suffix: ' orders' }, room: { width: 470, height: 238 } }
+    draw({ ...tile, view: DashboardTileViewMode.PIE })
+    expect(form()).toBe('beside')
+    document.body.replaceChildren()
+    draw(tile)
+    expect(form()).toBe('lines')
   })
 
   // Nobody can tell its parts without their names, and it can be read at half the height.

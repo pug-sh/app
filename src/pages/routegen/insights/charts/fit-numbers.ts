@@ -10,9 +10,8 @@ const GAP_REM = 0.75
 const BLOCK = { height: 2.75, rowGap: 1, columnGap: 1.25 }
 const LINE = { height: 1.25, rowGap: 0.5, columnGap: 1 }
 
-// Beside a chart they take this, its gap of 1rem included, and leave it that.
-const LIST_REM = 12
-export const CHART_WIDTH = 184
+// Between a chart and the numbers beside it.
+const BESIDE_GAP_REM = 1
 
 // Those above a chart that no longer all fit leave it most of the height.
 const MOST_ABOVE = 2 / 5
@@ -29,6 +28,9 @@ type NumberWidths = {
   // The same of a line, and what the longest one takes with its whole name.
   line: number
   wholeLine: number
+  // What a list of them takes beside the chart at least, and the chart then.
+  list: number
+  chart: number
 }
 
 export type Fit = {
@@ -49,7 +51,7 @@ const howMany = (room: number, each: number, gap: number) => Math.floor((room + 
  */
 export const fitNumbers = (
   { width, height, rem = 16 }: Room,
-  { count, named, column, withTrend, line, wholeLine }: NumberWidths,
+  { count, named, column, withTrend, line, wholeLine, list, chart }: NumberWidths,
   {
     canStandBeside,
     shrinks = false,
@@ -62,7 +64,9 @@ export const fitNumbers = (
   },
 ): Fit => {
   if (count === 1) return { form: 'usual', shown: 1 }
-  const hasRoomBeside = canStandBeside && width >= LIST_REM * rem + CHART_WIDTH
+  // A later answer can have longer numbers, or shorter ones. That never moves them beside the chart, or away from it.
+  const fitsBeside = canStandBeside && width >= list + BESIDE_GAP_REM * rem + chart
+  const hasRoomBeside = kept === 'beside' || (kept !== 'lines' && fitsBeside)
   const left = height - (shrinks && !hasRoomBeside ? SHRUNK_HEIGHT : CHART_HEIGHT) - GAP_REM * rem
   const rowsIn = (room: number, { height, rowGap }: typeof LINE) => howMany(room, height * rem, rowGap * rem)
   const upTo = (places: number) => (count <= places ? count : places - 1)

@@ -14,7 +14,7 @@ import type { RealOrChance } from '../real-or-chance'
 import { growthFigure, type Trends } from '../trend'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { type ChartFigures, Figures } from './figures'
-import { CHART_WIDTH, type Fit } from './fit-numbers'
+import type { Fit } from './fit-numbers'
 import { MoreNumbers } from './more-numbers'
 import { type NamedFigures, NumberLine } from './number-line'
 import type { ChartPoint } from './types'
@@ -212,7 +212,7 @@ const Row = (props: ComponentProps<typeof NumberLine>) => (
 const NumberLines = ({
   summary: { numbers, growthLine, light },
   fit: { form, shown, columns },
-  listWidth,
+  listWidth = 0,
 }: {
   summary: Summary
   fit: Fit
@@ -221,7 +221,7 @@ const NumberLines = ({
   const tracks = { '--growth-track': `${growthLine}rem` } as CSSProperties
   const lines = numbers.slice(0, shown)
   if (form === 'beside') {
-    const width = `min(100% - 1rem - ${CHART_WIDTH}px, max(clamp(11rem, 32%, 16rem), ${listWidth ?? 0}px))`
+    const width = `max(min(32%, 16rem), ${listWidth}px)`
     return (
       <div data-numbers={form} className="@container shrink-0" style={{ ...tracks, width }}>
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">

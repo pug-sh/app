@@ -1,25 +1,45 @@
 import { type ReactNode, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type Fit, fitNumbers } from './charts/fit-numbers'
-import { labelWidth, plainLabelWidth, rootScale } from './charts/helpers'
+import { labelWidth, plainLabelWidth, rootScale, yAxisLabelWidth } from './charts/helpers'
 import { Numbers, type Summary, type SummaryProps, summarize } from './charts/summary-stats'
 
 // The gap over each line under the chart, and what a line about events that haven't come in takes with it, in rem.
 const LINE_GAP = 0.75
 const NONE_YET_LINE = 2
 
-// Beside a chart a name has this much at least, in rem, as long as the chart keeps its own width.
-const LEAST_NAME = 6
+// What a list beside a chart takes, and a name in it, in rem. Above the chart, where names are cut to make two columns,
+// one keeps about seven letters.
+const LIST_WIDTH = 11
+const NAME_WIDTH = 6
+const CUT_NAME_WIDTH = 3
 
-// How wide a line gets before its name and with it, by the text in it: a number in text-sm, and the rest in text-xs.
-const lineWidths = ({ numbers }: Summary, rem: number) => {
-  const widths = numbers.map(({ headline, unit, name }) => {
-    const number = (labelWidth(headline) * 14) / 12
-    const before = 1.5 * rem + number + (unit ? 0.25 * rem + plainLabelWidth(unit) : 0)
-    return { before, whole: before + plainLabelWidth(name) }
-  })
+// What that chart needs, in px, and what it needs next to the labels of its axis, so that long ones can't take its
+// plot: 100px for that, and the margins around it (`useChartMargin`).
+const CHART_WIDTH = 184
+const PLOT_WIDTH = 143
+
+const widest = (widths: number[]) => Math.max(0, ...widths)
+
+// The widths that `fitNumbers` goes by, in px. A number is in text-sm, and the text around it in text-xs.
+const widthsOf = ({ numbers, track, growthTrack, line }: Summary, hasAxis: boolean) => {
+  const rem = 16 * rootScale()
+  // The dot and the gaps, the number, and what is said of it, as "per day".
+  const beforeName = numbers.map(
+    ({ headline, unit }) =>
+      1.5 * rem + (labelWidth(headline) * 14) / 12 + (unit ? 0.25 * rem + plainLabelWidth(unit) : 0),
+  )
+  const before = widest(beforeName)
+  // About what the chart keeps for its labels, which are written like the figures of one day.
+  const figures = numbers.flatMap(({ stats }) => stats.map(({ value }) => value))
+  const labels = hasAxis ? (widest(figures.map(figure => yAxisLabelWidth(figure))) * rem) / 16 : 0
   return {
-    before: Math.max(0, ...widths.map(({ before }) => before)),
-    whole: Math.max(0, ...widths.map(({ whole }) => whole)),
+    rem,
+    column: track * rem,
+    withTrend: growthTrack * rem,
+    line: Math.max(line * rem, before + CUT_NAME_WIDTH * rem),
+    wholeLine: widest(numbers.map(({ name }, i) => beforeName[i] + plainLabelWidth(name))),
+    list: Math.max(LIST_WIDTH * rem, before + NAME_WIDTH * rem),
+    chart: Math.max(CHART_WIDTH, labels + PLOT_WIDTH),
   }
 }
 
@@ -65,13 +85,12 @@ export const NumbersAndChart = ({
   const [fit, setFit] = useState<Fit | undefined>(props ? undefined : { form: 'usual', shown: 0 })
 
   const summary = useMemo(() => props && summarize(props), [props])
-  const { rem, before, whole } = useMemo(() => {
-    const rem = 16 * rootScale()
-    return { rem, ...(summary ? lineWidths(summary, rem) : { before: 0, whole: 0 }) }
-  }, [summary])
+  // A pie has no axis.
+  const widths = useMemo(() => summary && widthsOf(summary, !shrinks), [summary, shrinks])
 
   const measure = useEffectEvent(() => {
-    if (!summary || !box.current || !under.current) return
+    if (!summary || !widths || !box.current || !under.current) return
+    const { rem, ...least } = widths
     const count = summary.numbers.length
     const { width, height: inside } = box.current.getBoundingClientRect()
     // A tile has another header while its board is edited. The numbers stay where they'll be once that is gone.
@@ -87,18 +106,7 @@ export const NumbersAndChart = ({
     const measured = [...question, canStandBeside, room.width, room.height]
     const kept = last.current?.measured.every((part, i) => part === measured[i]) ? last.current.form : undefined
     const fitFor = (count: number, height = room.height) =>
-      fitNumbers(
-        { ...room, height },
-        {
-          count,
-          named: summary.named,
-          column: summary.track * rem,
-          withTrend: summary.growthTrack * rem,
-          line: summary.line * rem,
-          wholeLine: whole,
-        },
-        { canStandBeside, shrinks, kept },
-      )
+      fitNumbers({ ...room, height }, { count, named: summary.named, ...least }, { canStandBeside, shrinks, kept })
 
     // Nothing is laid out, as on a page that isn't shown.
     const next: Fit = width > 0 ? fitFor(count) : { form: 'usual', shown: count }
@@ -117,7 +125,7 @@ export const NumbersAndChart = ({
   }, [])
 
   const isBeside = !!summary && fit?.form === 'beside'
-  const numbers = summary && fit && <Numbers summary={summary} fit={fit} listWidth={before + LEAST_NAME * rem} />
+  const numbers = summary && fit && <Numbers summary={summary} fit={fit} listWidth={widths?.list} />
   return (
     <div ref={box} className="flex h-full min-h-0 flex-col gap-3">
       {fit ? (
