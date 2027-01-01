@@ -75,7 +75,7 @@ export const PreviewRequestSchema: GenMessage<PreviewRequest> = /*@__PURE__*/
   messageDesc(file_shared_savedevents_v1_savedevents, 2);
 
 /**
- * The last 30 days, without bots.
+ * The last 30 days, without bots unless one of the events is what only bots do, such as a crawler_request.
  *
  * @generated from message shared.savedevents.v1.PreviewResponse
  */
@@ -357,7 +357,8 @@ export const SavedEventsService: GenService<{
    * Preview counts events as one saved event would, over the last 30 days, without saving it. Use it before
    * create_saved_event. An event with no count hasn't come in: say so, since its name or its filter may be wrong. When
    * overlapping_user_count is close to a user_count, the same people do both, so a chart's total counts them twice: tell the
-   * person, and let them choose whether to leave one out.
+   * person, and let them choose whether to leave one out. What only bots do, such as a crawler_request, counts too, and a
+   * chart of it needs include_bots.
    *
    * @generated from rpc shared.savedevents.v1.SavedEventsService.Preview
    */
