@@ -1738,6 +1738,10 @@ msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo hab
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}: los mismos días de {ago} {last, plural, other {semanas}} antes tuvieron entre {low} y {high}."
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}."
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
 msgstr "{visitorCount} el {date}"
@@ -14299,6 +14303,7 @@ msgstr "Lo habitual se calcula con las mismas horas de días parecidos de las ú
 msgid "Usual range"
 msgstr "Rango habitual"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "Normalmente, entre {low} y {high}."

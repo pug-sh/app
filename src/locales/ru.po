@@ -1738,6 +1738,10 @@ msgstr "{verdict, select, usual {Ничего необычного} more {Бол
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {Ничего необычного} more {Больше обычного} other {Меньше обычного}}: от {low} до {high} в те же дни на {ago} {last, plural, one {неделю} few {недели} many {недель} other {недели}} раньше."
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {Ничего необычного} more {Больше обычного} other {Меньше обычного}}."
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
 msgstr "{visitorCount} за {date}"
@@ -14299,6 +14303,7 @@ msgstr "«Обычно» считается по тем же часам в по�
 msgid "Usual range"
 msgstr "Обычный диапазон"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "Обычно от {low} до {high}."
