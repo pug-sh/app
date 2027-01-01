@@ -12010,6 +12010,10 @@ msgstr "Поиск эмодзи"
 msgid "Search events..."
 msgstr "Поиск событий…"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Search for “{name}”"
+msgstr "Искать «{name}»"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Search or type a name..."
 msgstr "Поиск или новое название…"

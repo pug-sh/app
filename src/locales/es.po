@@ -12010,6 +12010,10 @@ msgstr "Buscar emojis"
 msgid "Search events..."
 msgstr "Buscar eventos…"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Search for “{name}”"
+msgstr "Buscar “{name}”"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Search or type a name..."
 msgstr "Buscar o escribir un nombre…"

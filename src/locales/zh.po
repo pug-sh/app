@@ -12010,6 +12010,10 @@ msgstr "搜索表情符号"
 msgid "Search events..."
 msgstr "搜索事件…"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Search for “{name}”"
+msgstr "搜索“{name}”"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Search or type a name..."
 msgstr "搜索或输入名称…"
