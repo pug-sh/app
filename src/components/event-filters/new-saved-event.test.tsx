@@ -98,8 +98,12 @@ const save = async (name = 'Signed up') => {
 // Leaves the save on its way, until the returned function brings the answer.
 const saveSlowly = async () => {
   let land = () => {}
-  const answer = create(CreateResponseSchema, { savedEvent: SIGNED_UP })
-  savedEventsRPC.create.mockReturnValue(new Promise(resolve => (land = () => resolve(answer))))
+  const held = new Promise<void>(resolve => (land = resolve))
+  const answer = savedEventsRPC.create.getMockImplementation()
+  savedEventsRPC.create.mockImplementation(async sent => {
+    await held
+    return answer?.(sent)
+  })
   await save()
   return () => act(async () => land())
 }

@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { ensureSavedEventsAtom, savedEventsAtom } from '@/data/saved-events.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { COMPOSING } from '@/test/composing'
 import { rows } from '@/test/event-picker'
 import { holdsReloadBack } from '@/test/lost-on-reload'
@@ -91,6 +92,7 @@ const counted = () => waitFor(() => expect(screen.queryByText(/in the last 30 da
 
 beforeEach(() => {
   vi.resetAllMocks()
+  clearSchemaCache()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(toast, 'error')
   savedEventsRPC.preview.mockResolvedValue(previewOf([806, 790], [[806, 790]]))
@@ -273,6 +275,8 @@ describe('what it counts', () => {
     await waitFor(() => expect(screen.getByText(none)).toBeTruthy())
     translatePage(screen.getByText(none))
 
+    // The answer that it hasn't come in is kept for most of a minute.
+    clearSchemaCache()
     savedEventsRPC.preview.mockResolvedValue(previewOf([3, 2], [[3, 2]]))
     insightsRPC.getFilterSchema.mockResolvedValue(
       create(GetFilterSchemaResponseSchema, { events: [{ name: 'parcel_opened', count: 3n }] }),
