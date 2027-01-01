@@ -70,6 +70,7 @@ const IN_INDIA = [
 const FROM_INDIA = param('pf', IN_INDIA)
 const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
 const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
+const IN_VIEWS = param('vo', { suffix: ' views' })
 const STEPS = [
   { eventKind: 'page_view', total: 5 },
   { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
@@ -169,6 +170,7 @@ const datesOf = ({ from, to }: { from: Timestamp; to: Timestamp }) => ({
 const page = () => within(screen.getByTestId('panel'))
 const chip = (label: string) => page().getByRole('button', { name: new RegExp(`^${label}`) })
 const says = (label: string) => chip(label).textContent?.slice(label.length)
+const address = () => new URLSearchParams(window.location.search)
 const pick = async (label: string, option: string) => {
   await click(chip(label))
   await click(await screen.findByText(option))
@@ -279,6 +281,19 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     expect((await asked(query)).spec.includeStepTiming).toBe(true)
   })
 
+  // Insights has no control for it: a link brought it, and it waits for the number that it is for.
+  it('Insights, with a number format that the chart has put aside', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}&${IN_VIEWS}`)
+    await pick('measure', 'Unique users')
+    expect(address().has('vo')).toBe(false)
+    await goAway()
+    await go('Insights')
+    expect(says('measure')).toBe('Unique users')
+    expect(address().has('vo')).toBe(false)
+    await pick('measure', 'Total events')
+    expect(address().get('vo')).toBe('{"suffix":" views"}')
+  })
+
   // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.
   it("Insights, with its own choice about bots, not Events'", async () => {
     await open(`/p/p1/insights?${PAGE_VIEWS}`)
@@ -329,20 +344,23 @@ describe('an entry of the sidebar opens a page as it was left', () => {
 describe('what a page has picked keeps the tab from reloading', () => {
   const insights = `/p/p1/insights?${PAGE_VIEWS}`
   const funnel = `/p/p1/insights?${FUNNEL}`
+  const TARGET = param('vo', { goalLines: [{ value: 500 }] })
+  const pickUniqueUsers = () => pick('measure', 'Unique users')
   const split = `${insights}&${param('bd', ['$country', '$city'])}`
   const person = '/p/p1/profiles/someone/events'
   const pickBoxPlotAndGoBack = async () => {
     await pickBoxPlot()
     await pick('view', 'Conversion')
   }
+  const pickFunnel = () => pick('insight', 'Funnel')
 
   it.each([
-    ['the view of a chart', insights, () => pick('view', 'Bar (stacked)')],
-    ['the analysis of a chart', insights, () => pick('analysis', 'Running total')],
-    ['the timeline of notes', insights, () => pick('notes', 'Timeline')],
-    ['how long the steps of a funnel take', funnel, () => pick('view', 'Time to convert')],
-    ["the box plot of a funnel's times, also once the conversion shows again", funnel, pickBoxPlotAndGoBack],
-    ['a sunburst that a funnel is shown in place of', `${split}&nb=1`, () => pick('insight', 'Funnel')],
+    ['a sunburst that a funnel is shown in place of', `${split}&nb=1`, pickFunnel],
+    ['the bars that a funnel is shown in place of', `${insights}&vw=bar-stacked`, pickFunnel],
+    ['the target of a trend that a funnel is shown in place of', `${insights}&${TARGET}`, pickFunnel],
+    ['the open timeline of a trend that a funnel is shown in place of', `${insights}&tl=1`, pickFunnel],
+    ['the times of a funnel that a trend is shown in place of', `${funnel}&fv=timing`, () => pick('insight', 'Trends')],
+    ['the format of a number that another is shown in place of', `${insights}&${IN_VIEWS}`, pickUniqueUsers],
     ['the user of Events', '/p/p1/events', () => pickUser('u-1')],
     ['the dates of Events', '/p/p1/events', () => pick('time', 'Last 7 days')],
     ['all time on Events', '/p/p1/events', () => pick('time', 'All time')],
@@ -358,6 +376,11 @@ describe('what a page has picked keeps the tab from reloading', () => {
     ['the dates of a chart', insights, () => pick('time', 'Last 14 days')],
     ['a chart by weekday and hour', insights, () => pick('view', 'Weekday and hour')],
     ['a sunburst', split, () => pick('view', 'Sunburst')],
+    ['the view of a chart', insights, () => pick('view', 'Bar (stacked)')],
+    ['the analysis of a chart', insights, () => pick('analysis', 'Running total')],
+    ['the timeline of notes', insights, () => pick('notes', 'Timeline')],
+    ['how long the steps of a funnel take', funnel, () => pick('view', 'Time to convert')],
+    ["the box plot of a funnel's times, also once the conversion shows again", funnel, pickBoxPlotAndGoBack],
     [
       'the dates of a link',
       `/p/p1/events?tf=${Date.UTC(2026, 10, 3)}&tt=${Date.UTC(2026, 10, 5)}`,
@@ -368,6 +391,32 @@ describe('what a page has picked keeps the tab from reloading', () => {
     await open(address)
     await change()
     expect(holdsReloadBack()).toBe(false)
+  })
+})
+
+describe('a chart that is loaded again', () => {
+  const timeline = () => page().queryByRole('region', { name: 'Notes timeline' })
+
+  it('is in its view, with its analysis and its open timeline', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('view', 'Bar (stacked)')
+    await pick('analysis', 'Running total')
+    await pick('notes', 'Timeline')
+    await reload()
+    expect([says('view'), says('analysis')]).toEqual(['Bar (stacked)', 'Running total'])
+    expect(timeline()).toBeTruthy()
+
+    await pick('notes', 'Timeline')
+    await reload()
+    expect(timeline()).toBeNull()
+  })
+
+  it('still says how long the steps of its funnel take, as a box plot', async () => {
+    await open(`/p/p1/insights?${FUNNEL}`)
+    await pickBoxPlot()
+    await reload()
+    expect(says('view')).toBe('Time to convert')
+    await waitFor(() => expect(says('plot')).toBe('Box plot'))
   })
 })
 

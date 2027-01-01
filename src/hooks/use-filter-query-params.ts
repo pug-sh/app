@@ -19,7 +19,7 @@ import { formatList } from '@/lib/intl'
 import { type PathPeople, readPathPeople, writePathPeople } from '@/lib/path-people'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
-import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
+import { ADDED_UP, TREND_AGGREGATIONS, viewModes } from '@/pages/routegen/insights/constants'
 import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, reletter } from '@/pages/routegen/insights/formula'
 import {
@@ -29,6 +29,15 @@ import {
   writtenFormulas,
 } from '@/pages/routegen/insights/formula-state'
 import { type FunnelOptions, readConversionWindow, readSameProperties } from '@/pages/routegen/insights/funnel-options'
+import {
+  type Chart,
+  hasViews,
+  type Look,
+  lookOf,
+  PLAIN_LOOK,
+  readOptions,
+  writeOptions,
+} from '@/pages/routegen/insights/look'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
 import { parseDayRanges } from '@/pages/routegen/insights/retention-days'
 import {
@@ -101,6 +110,12 @@ const FUNNEL_PEOPLE_PARAM = 'fn'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const RETENTION_PARAM = 'rt'
+// How the chart is drawn. The view is written by its name in ViewMode, and the options as the proto's JSON.
+const VIEW_PARAM = 'vw'
+const OPTIONS_PARAM = 'vo'
+const FUNNEL_VIEW_PARAM = 'fv'
+const FUNNEL_PLOT_PARAM = 'fl'
+const TIMELINE_PARAM = 'tl'
 // The people at a place in a flow, whom Profiles lists.
 const PATH_PEOPLE_PARAM = 'pn'
 export const INCLUDE_BOTS_PARAM = 'bots'
@@ -313,6 +328,30 @@ const readBreakdownLimit = (params: URLSearchParams) => {
   return isLimit ? limit : BREAKDOWN_RESPONSE_LIMIT
 }
 
+// How the chart is drawn, as far as its kind has it, and what of that couldn't be read. Two views ask the server for
+// something else, so the address has them as that.
+const readLook = (params: URLSearchParams, chart: Chart, nestBreakdowns: boolean) => {
+  const lost: string[] = []
+  const rawView = params.get(VIEW_PARAM)
+  let view = viewModes(chart.insightType === InsightType.SESSION_STATS).find(({ value }) => value === rawView)?.value
+  if (rawView && !view && hasViews(chart)) lost.push(t`view`)
+  if (nestBreakdowns) view = 'sunburst'
+  if (chart.insightType === InsightType.WEEKDAY_HOUR) view = 'weekday-hour'
+
+  const rawOptions = params.get(OPTIONS_PARAM)
+  const { options, isWhole } = readOptions(chart, rawOptions ? parseJSONParam(rawOptions) : {})
+  if (!isWhole) lost.push(t`chart options`)
+
+  const look = lookOf(chart, {
+    view: view ?? PLAIN_LOOK.view,
+    options,
+    funnelView: params.get(FUNNEL_VIEW_PARAM) === 'timing' ? 'timing' : 'conversion',
+    timingPlot: params.get(FUNNEL_PLOT_PARAM) === 'box' ? 'box' : 'violin',
+    timelineOpen: params.get(TIMELINE_PARAM) === '1',
+  })
+  return { look, lost }
+}
+
 const setTimeGranularityParams = (
   url: URL,
   opts?: {
@@ -467,6 +506,12 @@ export const readFilterQueryParams = (
   const breakdownStep = steps.find(step => String(step) === rawStep)
   if (rawStep !== null && !breakdownStep) warnings.push(t`breakdown step`)
 
+  const includePoints = isFunnel && params.get(FUNNEL_POINTS_PARAM) === '1'
+  const nestBreakdowns = params.get(NEST_BREAKDOWNS_PARAM) === '1'
+  const chart = { insightType: insightType ?? defaultInsightType ?? InsightType.UNSPECIFIED, includePoints }
+  const { look, lost: lostLook } = readLook(params, chart, nestBreakdowns)
+  warnings.push(...lostLook)
+
   const rawFunnelPeople = params.get(FUNNEL_PEOPLE_PARAM)
   const funnelPeople = readFunnelPeople(rawFunnelPeople)
   if (rawFunnelPeople && !funnelPeople) warnings.push(t`funnel`)
@@ -499,13 +544,14 @@ export const readFilterQueryParams = (
     breakdowns,
     breakdownStep,
     breakdownLimit: readBreakdownLimit(params),
-    nestBreakdowns: params.get(NEST_BREAKDOWNS_PARAM) === '1',
+    nestBreakdowns,
     includeUsualRange: params.get(USUAL_RANGE_PARAM) === '1',
     userFlowConfig,
     conversionWindow,
     includeStepTiming: rawTiming === '1',
     sameProperties: sameProperties ?? [],
-    includePoints: isFunnel && params.get(FUNNEL_POINTS_PARAM) === '1',
+    includePoints,
+    look,
     topK,
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
@@ -533,6 +579,7 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   // Whether each breakdown splits the one before it, as a sunburst draws them.
   nestBreakdowns?: boolean
   includeUsualRange?: boolean
+  look?: Look
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
   map?: MapState
@@ -603,6 +650,14 @@ export const filterQuerySearch = (
     BREAKDOWN_STEP_PARAM,
     isFunnel && breakdowns.length > 0 ? opts.breakdownStep?.toString() : undefined,
   )
+  const chart = { insightType, includePoints: opts.includePoints === true }
+  const { view, options, funnelView, timingPlot, timelineOpen } = lookOf(chart, opts.look ?? PLAIN_LOOK)
+  const isAsked = opts.nestBreakdowns || insightType === InsightType.WEEKDAY_HOUR
+  setOrDelete(next, VIEW_PARAM, isAsked || view === PLAIN_LOOK.view ? undefined : view)
+  setOrDelete(next, OPTIONS_PARAM, options && writeOptions(options))
+  setOrDelete(next, FUNNEL_VIEW_PARAM, funnelView === PLAIN_LOOK.funnelView ? undefined : funnelView)
+  setOrDelete(next, FUNNEL_PLOT_PARAM, timingPlot === PLAIN_LOOK.timingPlot ? undefined : timingPlot)
+  setOrDelete(next, TIMELINE_PARAM, timelineOpen ? '1' : undefined)
   setOrDelete(
     next,
     RETENTION_PARAM,

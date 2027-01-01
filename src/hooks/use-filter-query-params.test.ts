@@ -530,6 +530,11 @@ describe('pageSearch', () => {
     shared.searchParams.set('note', 'n1')
     expect(pageSearch(shared.href)).toBe(own.search)
   })
+
+  it('has how its chart is drawn', () => {
+    const own = '?it=1&vw=area&vo=%7B%22prefix%22%3A%22%24%22%7D&fv=timing&fl=box&tl=1'
+    expect(pageSearch(`${window.location.origin}/insights${own}&utm_source=mail`)).toBe(own)
+  })
 })
 
 it.each([true, false])('keeps whether a chart has its usual range: %s', includeUsualRange => {
