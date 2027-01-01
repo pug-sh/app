@@ -1,4 +1,4 @@
-import { create, equals } from '@bufbuild/protobuf'
+import { clearField, clone, create, equals } from '@bufbuild/protobuf'
 import type { Duration } from '@bufbuild/protobuf/wkt'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
@@ -18,6 +18,7 @@ import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
+import type { Saved } from '@/lib/saved-events'
 import { tsToDate } from '@/lib/timestamp'
 import { INSIGHT_TYPE_VALUES, isIncompleteNumericAggregation } from '../insights/constants'
 import { askedRows, rowMeasure, totalsEntries } from '../insights/event-rows'
@@ -131,8 +132,15 @@ const parseSpecRows = (insightType: InsightType, spec?: InsightQuerySpec) => {
   return parseSpecEntries(spec)
 }
 
+/**
+ * Whether somebody chose the bots that a query includes. It is saved with those that it needs as well, since a shared
+ * page runs it as it is. Of a saved event `saved` tells whether it needs them: without it, they read as chosen.
+ */
+export const choseBots = (spec: InsightQuerySpec | undefined, saved?: Saved) =>
+  spec?.includeBots === true && !specReadsBotOnlyData(spec, saved)
+
 // What the insight controls show for a saved query.
-export const parseSpec = (spec?: InsightQuerySpec) => {
+export const parseSpec = (spec?: InsightQuerySpec, saved?: Saved) => {
   const insightType = getInitialInsightType(spec)
   return {
     insightType,
@@ -150,8 +158,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     sameProperties: spec?.sameProperties ?? [],
     includePoints: spec?.includePoints ?? false,
     breakdownStep: spec?.breakdownStep || undefined,
-    // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
-    includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
+    includeBots: choseBots(spec, saved),
     includeUsualRange: spec?.includeUsualRange ?? false,
   }
 }
@@ -187,7 +194,10 @@ type InsightSpecInput = {
   // All three required for the same reason as userFlowConfig: an omitted flag reads as "exclude", which
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
+  // What somebody chose. Those that the query needs are added.
   includeBots: boolean
+  // The project's saved events, for a chart that can have one: what it counts can need bots.
+  saved?: Saved
   // Kept only while the chart can have one.
   includeUsualRange: boolean
   // Both required, or a saved funnel that counts each try would count people, and one over time would lose its line.
@@ -212,9 +222,24 @@ export const askedFormulas = (
 
 export const buildInsightSpec = (input: InsightSpecInput) => {
   const spec = buildSpecBody(input)
-  spec.includeBots = input.includeBots || specReadsBotOnlyData(spec)
+  spec.includeBots = input.includeBots || specReadsBotOnlyData(spec, input.saved)
   spec.includeUsualRange = input.includeUsualRange && !usualRangeNeeds(spec)
   return spec
+}
+
+/** Whether two queries are the same, whatever they have in those of these fields that are true. */
+export const sameApartFrom = (
+  { breakdownStep, includeBots }: { breakdownStep?: boolean; includeBots?: boolean },
+  one: InsightQuerySpec,
+  other: InsightQuerySpec,
+) => {
+  const rest = (spec: InsightQuerySpec) => {
+    const own = clone(InsightQuerySpecSchema, spec)
+    if (breakdownStep) clearField(own, InsightQuerySpecSchema.field.breakdownStep)
+    if (includeBots) clearField(own, InsightQuerySpecSchema.field.includeBots)
+    return own
+  }
+  return equals(InsightQuerySpecSchema, rest(one), rest(other))
 }
 
 const oneGroup = (filters: ActiveFilter[]) =>

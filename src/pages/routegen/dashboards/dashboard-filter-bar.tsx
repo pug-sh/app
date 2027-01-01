@@ -10,7 +10,9 @@ import { FilterChip } from '@/components/event-filters/filter-chip'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { arrivalsAtom, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
+import { isSavedKind, kindsOf } from '@/lib/saved-events'
 import { commonDashboardSchema, dashboardEventKinds } from './dashboard-filters'
 
 export const DashboardFilterBar = ({
@@ -28,7 +30,12 @@ export const DashboardFilterBar = ({
   const [attempt, setAttempt] = useState(0)
   // Schemas load when the picker first opens: one per event on the board, for a filter most views never add.
   const [wanted, setWanted] = useState(false)
-  const kindsKey = JSON.stringify(dashboardEventKinds(tiles))
+  const kinds = dashboardEventKinds(tiles)
+  const saved = useSavedEvents(wanted && kinds.some(isSavedKind))
+  // What each saved event counts, or null until all of them are known.
+  const counted = kinds.map(kind => kindsOf(kind, saved.events))
+  const isKnown = !counted.includes(null)
+  const kindsKey = JSON.stringify(isKnown ? [...new Set(counted.flat())] : null)
   const projectId = headers?.['x-project-id'] ?? ''
   const key = JSON.stringify([projectId, kindsKey, attempt])
   const [result, setResult] = useState<{
@@ -39,7 +46,8 @@ export const DashboardFilterBar = ({
   } | null>(null)
 
   useEffect(() => {
-    if (!headers || !wanted) return
+    const asked = JSON.parse(kindsKey) as string[] | null
+    if (!headers || !wanted || !asked) return
     let cancelled = false
     const fetchKind = (kind: string) =>
       fetchSchemaForKind(kind, rpc, headers, { force: attempt > 0 }).catch(err => {
@@ -47,7 +55,7 @@ export const DashboardFilterBar = ({
         throw err
       })
     // A partial intersection could offer properties unavailable to a failed event kind.
-    void Promise.all(['', ...(JSON.parse(kindsKey) as string[])].map(fetchKind)).then(
+    void Promise.all(['', ...asked].map(fetchKind)).then(
       ([base, ...schemas]) => {
         if (!cancelled) setResult({ key, schema: commonDashboardSchema(base, schemas), project: base })
       },
@@ -71,9 +79,13 @@ export const DashboardFilterBar = ({
       disabled={limitReached(filters.length, QUERY_LIMITS.groupFilters, 'filters')}
     />
   )
-  if (current && !current.schema) {
+  if ((current && !current.schema) || (wanted && !isKnown && saved.failed)) {
+    const retry = () => {
+      if (saved.failed) void saved.retry()
+      setAttempt(value => value + 1)
+    }
     picker = (
-      <button type="button" className="text-xs text-negative" onClick={() => setAttempt(value => value + 1)}>
+      <button type="button" className="text-xs text-negative" onClick={retry}>
         <Trans>Could not load filters. Retry</Trans>
       </button>
     )

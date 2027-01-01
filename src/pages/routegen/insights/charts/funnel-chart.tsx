@@ -12,7 +12,7 @@ import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { durationSeconds } from '../funnel-options'
-import { isOthersBreakdown, stepRates } from '../helpers'
+import { disambiguateLabels, isOthersBreakdown, stepRates } from '../helpers'
 import { likelyText } from '../likely-range'
 import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
@@ -29,6 +29,8 @@ export interface FunnelSeriesData {
   breakdown?: Record<string, string>
   steps: ReadonlyArray<{
     readonly name: string
+    // Of its event where that isn't its name, as with a saved one. Its colour goes by it.
+    readonly kind?: string
     // What the whole funnel calls it, where these are only some of its steps.
     readonly label?: string
     readonly count: number
@@ -45,15 +47,8 @@ export interface FunnelSeriesData {
 
 // Step names repeat whenever a funnel revisits an event, as in page_view, signup and page_view again. The vendored
 // charts key what they draw by label, so make them unique.
-export const uniqueStepLabels = (steps: readonly { readonly name: string; readonly label?: string }[]) => {
-  const seen = new Map<string, number>()
-  return steps.map(({ name, label = name }) => {
-    const count = seen.get(label) ?? 0
-    seen.set(label, count + 1)
-    if (count === 0) return label
-    return `${label} (${count + 1})`
-  })
-}
+const uniqueStepLabels = (steps: FunnelSeriesData['steps']) =>
+  disambiguateLabels(steps.map(({ name, label = name }) => label))
 
 const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: string; children: ReactNode }) => (
   <>
@@ -279,7 +274,7 @@ const SingleFunnel = ({
         // Two lines break between the parts of a name, as those of the times do.
         label: nameLines === 1 ? names[i] : names[i].split(WORD_BREAKS).join('\u200b'),
         value: step.count,
-        color: colorByStep ? getSeriesColor(step.name, i).line : color,
+        color: colorByStep ? getSeriesColor(step.kind ?? step.name, i).line : color,
       })),
     [steps, names, color, colorByStep, nameLines, themeRevision],
   )

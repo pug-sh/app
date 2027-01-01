@@ -1,7 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it, vi } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { asName, eventsAlike, isUnseen, nameRefusal } from './event-names'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
+import { asName, eventMeantBy, eventsAlike, isUnseen, nameRefusal } from './event-names'
 
 const names = (...list: string[]) => list.map(name => create(EventNameMetaSchema, { name, count: 5n }))
 const LETTERS = "An event's name can have the letters A to Z, digits, _ . and -"
@@ -21,6 +22,11 @@ describe('a typed text as a name', () => {
 describe('a name the server refuses', () => {
   it.each(['café_opened', 'корзина', 'a/b', 'a:b', '收藏'])('says which letters it can have for %s', name => {
     expect(nameRefusal(name)).toBe(LETTERS)
+  })
+
+  // Its pattern takes it, for a chart that has one.
+  it('is the id of a saved event as well, which nobody types', () => {
+    expect(nameRefusal(SIGNED_UP_KIND)).toBe(LETTERS)
   })
 
   it('says how long it can be', () => {
@@ -108,6 +114,18 @@ describe('the events that somebody may have meant', () => {
     const compared = vi.spyOn(Math, 'min')
     expect(meant('a'.repeat(255), 'b'.repeat(255))).toEqual([])
     expect(compared.mock.calls.length).toBeLessThan(2000)
+  })
+})
+
+describe('an event that was meant by one that has not come in', () => {
+  it('is the one alike, where that is the only one missing', () => {
+    expect(eventMeantBy(['purchse'], names('purchase'))).toBe('purchase')
+    expect(eventMeantBy(['purchse', 'refund'], names('purchase'))).toBeUndefined()
+  })
+
+  // It has an id there, which nobody mistypes.
+  it('is none for a saved event', () => {
+    expect(eventMeantBy(['@purchse'], names('purchase'))).toBeUndefined()
   })
 })
 

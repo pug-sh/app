@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FunnelResultSchema, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { daysFrom, KINDS, overTimeFrom, pointsAnswer, repeat } from '@/test/funnel-points'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import {
   compareRates,
   firstShown,
@@ -79,6 +80,14 @@ describe('the buckets of a funnel over time', () => {
     expect(lines[0].once).toBe(0.325)
   })
 
+  it('has the name of a saved event for a step of one, also where it splits the funnel', () => {
+    const kinds = ['app_open', SIGNED_UP_KIND, 'purchase']
+    const nameOf = (kind: string) => (kind === SIGNED_UP_KIND ? 'Signed up' : kind)
+    const { steps, from } = overTimeFrom('40/10', daysFrom('2026-12-01', 1), { kinds, nameOf, splitStep: 2 })
+    expect(steps).toEqual(['app_open', 'Signed up', 'purchase'])
+    expect(from).toBe('Signed up')
+  })
+
   it('goes from the later step that splits the funnel, without whoever never got there', () => {
     const kinds = ['visit', 'cart', 'visit', 'order']
     const parts = { DE: '40/10 50/20', IN: '90/30 80/40' }
@@ -93,7 +102,14 @@ describe('the buckets of a funnel over time', () => {
   })
 
   it('is nothing from a server that has none to give', () => {
-    const asked = { kinds: KINDS, granularity: DAY, timeZone: 'UTC', range: undefined, counted: undefined }
+    const asked = {
+      kinds: KINDS,
+      nameOf: (kind: string) => kind,
+      granularity: DAY,
+      timeZone: 'UTC',
+      range: undefined,
+      counted: undefined,
+    }
     const old = create(FunnelResultSchema, { series: pointsAnswer({ '': '300/90' }, daysFrom('2026-12-01', 1)).series })
     expect(overTimeOf(old, asked)).toBeUndefined()
     expect(overTimeOf(create(FunnelResultSchema, { conversionWindow: { seconds: 60n } }), asked)).toMatchObject({

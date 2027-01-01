@@ -35,6 +35,7 @@ import {
 import { holdsReloadBack } from '@/test/lost-on-reload'
 import { RETURN_ON_SPEND, ROLLING_DAYS } from '@/test/retention-answers'
 import { refusedBecause } from '@/test/rpc-errors'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
@@ -518,6 +519,19 @@ it.each([
   expect(await screen.findByText(message)).toBeTruthy()
 })
 
+// Whoever reads it can't pick another event, which the usual words for this reason ask for.
+it('says that a chart counts an event that was deleted', async () => {
+  const failed = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  Object.assign(failed.dashboard!.tiles[0], {
+    outcome: { case: 'errorMessage', value: 'A saved event in this chart was deleted.' },
+    errorReason: ErrorReason.SAVED_EVENT_DELETED,
+  })
+  query.mockResolvedValue(failed)
+  const { container } = await act(async () => mount())
+  expect(await screen.findByText('This chart counts an event that was deleted.')).toBeTruthy()
+  expect(container.textContent).not.toContain('Pick another')
+})
+
 // Asked again while old, each answer is made at its own age: the first 3 hours ago, the next one now.
 const serveOldThen = (next: (answered: SharedDashboardsServiceQueryResponse) => void) =>
   query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
@@ -781,6 +795,22 @@ describe('a tile of 24-hour days', () => {
     expect(await screen.findByRole('table', { name: 'Came back' })).toBeTruthy()
     expect(screen.queryByText(NEEDS_DAYS)).toBeNull()
   })
+})
+
+// Nobody can ask for a project's saved events here.
+it('names a saved event as the answer does', async () => {
+  const signUps = clone(RenderedTileSchema, tile)
+  signUps.tile!.viewMode = DashboardTileViewMode.TABLE
+  if (signUps.tile?.content.case === 'insight') signUps.tile.content.value.spec!.events[0].event!.kind = SIGNED_UP_KIND
+  if (signUps.outcome.case === 'result' && signUps.outcome.value.result.case === 'trends') {
+    signUps.outcome.value.eventNames = { [SIGNED_UP_KIND]: 'Signed up' }
+    signUps.outcome.value.result.value.series[0].eventKind = SIGNED_UP_KIND
+  }
+  const dashboard = { id: 'traffic', displayName: 'Traffic', defaultGranularity: Granularity.DAY, tiles: [signUps] }
+  query.mockResolvedValue(create(SharedDashboardsServiceQueryResponseSchema, { dashboard }))
+  mount()
+  expect(await screen.findByRole('columnheader', { name: 'Signed up' })).toBeTruthy()
+  expect(document.body.textContent).not.toContain('@')
 })
 
 describe('in another language', () => {

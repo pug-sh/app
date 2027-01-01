@@ -1,21 +1,26 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { Check, ChevronDown, Plus, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Plus, X } from 'lucide-react'
 import { type ReactNode, startTransition, useId, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { EventSchema } from '@/hooks/use-global-filter-schema'
+import { useSavedEvents } from '@/hooks/use-saved-events'
+import { countsLabel } from '@/lib/chart-query-label'
 import { getSeriesColor } from '@/lib/event-colors'
 import { asName, isUnseen } from '@/lib/event-names'
 import { compactNumber } from '@/lib/format'
 import { i18n } from '@/lib/language'
 import { isQueryable } from '@/lib/query-limits'
+import { eventNamer, findSaved, isSavedKind, liveOnes, savedKind } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
-import { findEvents, fitOf, offersFor } from './event-offers'
+import { findEvents, findSavedEvents, fitOf, isSavedName, offersFor, savedFit } from './event-offers'
 
 const getSchemaEmptyMessage = (schema: EventSchema | null, schemaError: string | null): string => {
   if (schemaError) return t`Failed to load`
@@ -167,8 +172,16 @@ const EventDot = ({ color, unseen = false }: { color?: string; unseen?: boolean 
     <span className="size-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
   )
 
+// A saved event has a bookmark in place of the dot.
+export const SavedMark = ({ color }: { color?: string }) => (
+  <Bookmark className="size-2.5 shrink-0" style={{ color, fill: color }} />
+)
+
+const NO_SAVED: readonly SavedEvent[] = []
+
 export const EventPopoverList = ({
   events,
+  saved = NO_SAVED,
   value,
   anyLabel,
   loaded,
@@ -178,6 +191,8 @@ export const EventPopoverList = ({
   offersUnseen = false,
 }: {
   events: EventNameMeta[]
+  // The project's saved events, where one can be picked.
+  saved?: readonly SavedEvent[]
   value?: string
   anyLabel?: string
   loaded: boolean
@@ -188,7 +203,10 @@ export const EventPopoverList = ({
   offersUnseen?: boolean
 }) => {
   const [search, setSearch] = useState('')
-  const { alike, standard, own, refusal } = offersFor(events, offersUnseen && loaded ? asName(search) : '')
+  const { alike, standard, ...typed } = offersFor(events, offersUnseen && loaded ? asName(search) : '')
+  const savedFound = findSavedEvents(saved, search)
+  const own = isSavedName(saved, search) ? undefined : typed.own
+  const refusal = savedFound.length > 0 ? undefined : typed.refusal
 
   const getEmptyMessage = () => {
     if (schemaError) return t`Failed to load events`
@@ -246,7 +264,36 @@ export const EventPopoverList = ({
     </CommandItem>
   )
 
-  const anyRow = anyLabel && fitOf(anyLabel, search) > 0 && (
+  const savedRow = (each: SavedEvent) => {
+    const kind = savedKind(each)
+    const counts = countsLabel(each)
+    return (
+      <CommandItem
+        key={kind}
+        value={kind}
+        onSelect={() => {
+          trackFeature({ featureId: 'saved_events.pick', featureName: 'Pick a saved event' })
+          onSelect(kind)
+        }}
+        data-checked={value === kind}
+        title={t`Counts ${counts}`}
+        className="text-xs gap-1.5 py-1.5"
+      >
+        <SavedMark color={colorOf(kind)} />
+        <span translate="no" className="flex-1 truncate">
+          {each.displayName}
+        </span>
+        {loaded && each.events.every(event => isUnseen(events, event.kind)) && (
+          <span data-slot="command-shortcut" className="shrink-0 text-xs text-faint">
+            <Trans>none yet</Trans>
+          </span>
+        )}
+      </CommandItem>
+    )
+  }
+
+  const anyFit = anyLabel ? fitOf(anyLabel, search) : 0
+  const anyRow = anyFit > 0 && (
     <CommandItem
       key=""
       value={anyLabel}
@@ -258,12 +305,20 @@ export const EventPopoverList = ({
     </CommandItem>
   )
   const found = findEvents(events, search).filter(event => !alike.includes(event))
+  const hasSaved = savedFound.length > 0
+  // On top, unless a saved event fits the typed text better.
+  const isAnyFirst = hasSaved && savedFound.every(each => savedFit(each, search) <= anyFit)
   const ownLine = own && isUnseen(events, own) ? t`Use this name before it comes in` : t`Use this name`
 
   // In the order they are drawn: Enter takes the first row there is.
   const groups: { heading?: string; rows: ReactNode[] }[] = [
+    { rows: [isAnyFirst && anyRow].filter(Boolean) },
+    { heading: t`Saved events`, rows: savedFound.map(savedRow) },
     { heading: t`Did you mean`, rows: alike.map(eventRow) },
-    { rows: [anyRow, ...found.map(eventRow)].filter(Boolean) },
+    {
+      heading: hasSaved ? t`Events` : undefined,
+      rows: [!isAnyFirst && anyRow, ...found.map(eventRow)].filter(Boolean),
+    },
     {
       heading: t`Standard events`,
       rows: standard.map(({ name, meaning }) => offerRow('standard', name, i18n._(meaning))),
@@ -308,6 +363,7 @@ export const EventChip = ({
   color,
   getEventColor,
   unseen,
+  offersSaved = false,
 }: {
   // What stands before its name. Without one it is a word in a sentence.
   label?: string | null
@@ -326,9 +382,14 @@ export const EventChip = ({
   // The events that haven't come in, by useUnseen, which say so. With it, even an empty one, people can pick such an
   // event. Left out where the page is about what has happened.
   unseen?: readonly string[]
+  // Whether a saved event can be picked too: not every kind of chart takes one.
+  offersSaved?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const isMissing = !!unseen?.includes(value)
+  const isSaved = isSavedKind(value)
+  const { events: savedEvents, failed } = useSavedEvents(offersSaved || isSaved)
+  const savedOne = findSaved(value, savedEvents)
   const anyOptionLabel = allowAnyEvent ? (anyLabel ?? t`Any event`) : undefined
   const select = (name: string) => {
     setOpen(false)
@@ -357,11 +418,44 @@ export const EventChip = ({
             getEventColor={getEventColor}
             onSelect={select}
             offersUnseen={!!unseen}
+            saved={offersSaved ? liveOnes(savedEvents) : undefined}
           />
         </PopoverContent>
       </Popover>
     )
   }
+
+  const eventColor = color ?? getSeriesColor(value).dot
+  const counts = savedOne ? countsLabel(savedOne) : ''
+  const trigger = (
+    <PopoverTrigger className="px-2 h-full min-w-0 flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
+      {value ? (
+        <>
+          {isSaved ? <SavedMark color={eventColor} /> : <EventDot color={eventColor} unseen={isMissing} />}
+          {isSaved && !savedEvents && !failed ? (
+            <Skeleton className="h-3 w-16" />
+          ) : (
+            <span translate="no" className="truncate" title={isSaved ? undefined : value}>
+              {eventNamer(savedEvents)(value)}
+            </span>
+          )}
+          {savedOne?.deleteTime && (
+            <span className="shrink-0 text-muted-foreground">
+              <Trans>deleted</Trans>
+            </span>
+          )}
+          {isMissing && (
+            <span className="shrink-0 text-muted-foreground">
+              <Trans>none yet</Trans>
+            </span>
+          )}
+        </>
+      ) : (
+        anyLabel
+      )}
+      {label ? null : <ChevronDown className="size-3 shrink-0 text-muted-foreground" />}
+    </PopoverTrigger>
+  )
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
@@ -371,24 +465,20 @@ export const EventChip = ({
         </span>
       ) : null}
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="px-2 h-full min-w-0 flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
-          {value ? (
-            <>
-              <EventDot color={color ?? getSeriesColor(value).dot} unseen={isMissing} />
-              <span translate="no" className="truncate" title={value}>
-                {value}
+        {isSaved ? (
+          <Tooltip disabled={!counts}>
+            <TooltipTrigger render={trigger} />
+            <TooltipContent side="bottom" align="start">
+              <span>
+                <Trans>
+                  Counts <span translate="no">{counts}</span>
+                </Trans>
               </span>
-              {isMissing && (
-                <span className="shrink-0 text-muted-foreground">
-                  <Trans>none yet</Trans>
-                </span>
-              )}
-            </>
-          ) : (
-            anyLabel
-          )}
-          {label ? null : <ChevronDown className="size-3 shrink-0 text-muted-foreground" />}
-        </PopoverTrigger>
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          trigger
+        )}
         <PopoverContent align="start" className="w-64 p-0">
           <EventPopoverList
             events={events}
@@ -399,6 +489,7 @@ export const EventChip = ({
             getEventColor={getEventColor}
             onSelect={select}
             offersUnseen={!!unseen}
+            saved={offersSaved ? liveOnes(savedEvents) : undefined}
           />
         </PopoverContent>
       </Popover>

@@ -13,6 +13,7 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import { fadedSeriesColor, getIndexedColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
+import type { NameOf } from '@/lib/saved-events'
 import { type Analysis, rowTransform } from './analysis'
 import type { ChartComparison } from './charts/common'
 import type { ChartPoint } from './charts/types'
@@ -51,6 +52,8 @@ export type TrendsDraw = {
   rows: readonly { aggregation: AggregationType; hidden: boolean; combineKinds?: boolean; unseen?: boolean }[]
   formulas: readonly DrawnFormula[]
   aggregationFor: SeriesAggregationResolver
+  // Names a saved event.
+  nameOf?: NameOf
   // What a chart of sessions measures. It has no rows.
   session?: SessionMetric
 }
@@ -157,9 +160,10 @@ const partOf = (entry: TrendSeries, kinds: readonly string[]): ChartPart => {
 }
 
 // A chart of sessions is named by what it measures: its event only says which sessions.
-const seriesNames = (series: readonly TrendSeries[], { kinds, session }: TrendsDraw) => {
+const seriesNames = (series: readonly TrendSeries[], { kinds, nameOf, session }: TrendsDraw) => {
   const measure = session === undefined ? undefined : sessionMeasureName(session)
-  return measure ? series.map(entry => breakdownLabel(entry.breakdown, measure)) : trendSeriesNames(series, kinds)
+  if (measure) return series.map(entry => breakdownLabel(entry.breakdown, measure))
+  return trendSeriesNames(series, kinds, nameOf)
 }
 
 /**
@@ -378,6 +382,7 @@ type DrawSource = { formulas: readonly WrittenFormula[]; events: readonly { hidd
 export const useTrendsDraw = (
   answered: InsightQuerySpec | undefined,
   own: DrawSource | undefined,
+  nameOf: NameOf,
   current = true,
 ): TrendsDraw => {
   const formulas = useDrawnFormulas(own?.formulas ?? EMPTY_ARRAY, own?.events.length ?? 0)
@@ -386,10 +391,13 @@ export const useTrendsDraw = (
     const events = answered?.events ?? []
     // A row changed since the answer: the screen's letters and flags may no longer line up with its rows, even at the
     // same count (removing a row re-letters the formulas after it, and adding one restores the count), so the answer
-    // draws as it last did until the next one lands.
+    // draws as it last did until the next one lands. Only its events can get another name by then.
     const lined = !own || (current && own.events.length === events.length)
     const kept = last.current
-    if (!lined && kept && kept.answered === answered) return kept.draw
+    if (!lined && kept && kept.answered === answered) {
+      if (kept.draw.nameOf !== nameOf) kept.draw = { ...kept.draw, nameOf }
+      return kept.draw
+    }
     const drawn = lined ? formulas : EMPTY_ARRAY
     const draw = {
       kinds: events.map(entry => entry.event?.kind ?? ''),
@@ -400,11 +408,12 @@ export const useTrendsDraw = (
       })),
       formulas: drawn,
       aggregationFor: specAggregationResolver(answered),
+      nameOf,
       session: answered?.session?.metric,
     }
     last.current = { answered, draw }
     return draw
-  }, [answered, own, formulas, current])
+  }, [answered, own, formulas, nameOf, current])
 }
 
 /** A query with the formulas of the chart on screen, and the events that they hide. */

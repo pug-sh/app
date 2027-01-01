@@ -1,10 +1,19 @@
+import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { AggregationType, InsightType, RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  InsightQuerySpecSchema,
+  InsightType,
+  InsightTypeSchema,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
-import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
+import { validator } from '@/network/validator'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
+import { measuredAs, rowMeasure, rowsFor, rowsMeasure, takesSavedEvents, totalsEntries } from './event-rows'
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
   AggregationType
@@ -260,3 +269,13 @@ describe('the rows of another chart', () => {
     expect(rowsFor(TRENDS, rows)).toBe(rows)
   })
 })
+
+it.each(InsightTypeSchema.values)(
+  'takes a saved event where the server does: $localName',
+  ({ number: insightType }) => {
+    const spec = create(InsightQuerySpecSchema, { insightType, events: [{ event: { kind: SIGNED_UP_KIND } }] })
+    const result = validator.validate(InsightQuerySpecSchema, spec)
+    const broken = result.kind === 'invalid' ? result.violations.map(({ ruleId }) => ruleId) : []
+    expect(takesSavedEvents(insightType)).toBe(!broken.includes('insight_query_spec.saved_event_only_in_charts'))
+  },
+)

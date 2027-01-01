@@ -1,12 +1,13 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
+import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
-import { eventMeantBy, isUnseen } from '@/lib/event-names'
+import { eventMeantBy, isKindUnseen } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
-import { isMissed } from './missed-events'
+import { isMissed, whatIsKnown } from './missed-events'
 import { eventNames } from './names'
 
 const MINUTE_MS = 60_000
@@ -54,6 +55,7 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
+  const saved = useAtomValue(savedEventsAtom)?.events
   const unseen = useUnseen(lacking, { before })
   const awaited = useRef(new Set<string>())
   // Those from before that the list of names lacked, so what it says of one later is news to the tile.
@@ -63,16 +65,17 @@ export const useTileEvents = ({
     for (const name of before) {
       // The tile can have said that it isn't in, until the answer that has it was there.
       awaited.current.delete(name)
-      if (isUnseen(known, name)) wasIn.current.add(name)
+      if (isKindUnseen(known, name, saved)) wasIn.current.add(name)
     }
-  }, [unseen, before, known])
+  }, [unseen, before, known, saved])
 
   const ranFor = useRef(new Set<string>())
   const missed = useMemo(() => {
     if (!known || !answer) return []
     const told = { awaited: awaited.current, wasIn: wasIn.current, ranFor: ranFor.current }
-    return known.filter(event => lacking.includes(event.name) && isMissed(event, answer, told))
-  }, [answer, known, lacking])
+    const cameIn = lacking.flatMap(name => whatIsKnown(name, known, saved) ?? [])
+    return cameIn.filter(event => isMissed(event, answer, told))
+  }, [answer, known, saved, lacking])
 
   const run = useRef(onMissed)
   run.current = onMissed

@@ -41,6 +41,7 @@ import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { CRAWLER_REQUEST_EVENT, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
@@ -51,6 +52,7 @@ import { listedChartHref, peopleChartHref } from '@/lib/open-in-insights'
 import { pathCondition } from '@/lib/path-people'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
@@ -258,6 +260,7 @@ const Profiles = () => {
   const [funnel, setFunnel] = useState(initialFilterState.funnelPeople)
   const [path, setPath] = useState(funnel ? undefined : initialFilterState.pathPeople)
   const chart = funnel ?? path
+  const { events: saved } = useSavedEvents(hasSavedEvent(chart?.spec))
   const property = funnel && triedBy(funnel.spec)
   // The event the list is about, if any, and its dates: only who did it in them is listed. It has one or the other.
   const {
@@ -713,7 +716,7 @@ const Profiles = () => {
           <OnwardLink
             href={
               chart
-                ? listedChartHref(chart, { range: dates ?? range, propFilters })
+                ? listedChartHref(chart, { range: dates ?? range, propFilters, saved })
                 : peopleChartHref({
                     entry,
                     range: dates ?? range,

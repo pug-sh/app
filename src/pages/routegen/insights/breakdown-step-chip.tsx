@@ -4,6 +4,7 @@ import { trackFeature } from '@/analytics/pug'
 import { OptionChip } from '@/components/option-chip'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { nameComma } from '@/lib/intl'
+import type { NameOf } from '@/lib/saved-events'
 import { lacking, type SchemaOf } from './breakdown-step'
 
 const HasNo = ({ properties }: { properties: string[] }) => {
@@ -20,6 +21,7 @@ export const BreakdownStepChip = ({
   rows,
   breakdowns,
   schemaOf,
+  nameOf,
   value,
   onChange,
 }: {
@@ -27,6 +29,7 @@ export const BreakdownStepChip = ({
   rows: readonly EventFilterEntry[]
   breakdowns: readonly string[]
   schemaOf: SchemaOf
+  nameOf: NameOf
   // None for step 1.
   value: number | undefined
   onChange: (step: number) => void
@@ -34,7 +37,7 @@ export const BreakdownStepChip = ({
   const options = rows.map(({ kind }, index) => {
     const missing = lacking(schemaOf(kind), breakdowns) ?? []
     return {
-      label: `${index + 1}. ${kind}`,
+      label: `${index + 1}. ${nameOf(kind)}`,
       value: index + 1,
       hint: missing.length > 0 ? <HasNo properties={missing} /> : undefined,
     }

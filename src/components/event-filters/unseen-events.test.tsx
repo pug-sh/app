@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { typeText } from '@/test/type-text'
+import { field, headings, pressEnter, rows, type } from '@/test/event-picker'
 import { EventChip, EventPopoverList } from './pickers'
 
 vi.mock('@/analytics/pug', () => ({ trackFeature: vi.fn() }))
@@ -12,26 +12,12 @@ vi.mock('@/analytics/pug', () => ({ trackFeature: vi.fn() }))
 const names = (...list: string[]) =>
   list.map((name, i) => create(EventNameMetaSchema, { name, count: BigInt(900 - i) }))
 const SHOP = names('product_viewed', 'purchase', 'add_to_cart')
-const field = () => screen.getByRole('combobox')
-
-// Each row's name, and beside it what stands where a count would.
-const rows = () =>
-  screen.queryAllByRole('option').map(row =>
-    [row.querySelector('[translate="no"]') ?? row, row.querySelector('[data-slot="command-shortcut"]')]
-      .map(part => part?.textContent)
-      .filter(Boolean)
-      .join(' | '),
-  )
-const headings = () => [...document.querySelectorAll('[cmdk-group-heading]')].map(({ textContent }) => textContent)
 
 const open = (props: Partial<ComponentProps<typeof EventPopoverList>> = {}) => {
   const onSelect = vi.fn()
   render(<EventPopoverList events={SHOP} loaded schemaError={null} onSelect={onSelect} offersUnseen {...props} />)
   return onSelect
 }
-
-const type = (text: string) => typeText(field(), text)
-const pressEnter = () => fireEvent.keyDown(field(), { key: 'Enter' })
 
 beforeEach(() => vi.mocked(trackFeature).mockClear())
 

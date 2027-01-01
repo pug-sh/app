@@ -1,11 +1,13 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { SIGNED_UP } from '@/test/saved-events'
 import { speak } from '@/test/speak'
-import { chartFiltersLabel, chartQueryLabel, eventKinds, sharesEventKind } from './chart-query-label'
+import { chartFiltersLabel, chartQueryLabel, countsLabel, eventKinds, sharesEventKind } from './chart-query-label'
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 
@@ -129,6 +131,12 @@ describe('chartQueryLabel', () => {
     expect(chartQueryLabel(sessions('signup'))).toBe('signup')
   })
 
+  it('names a saved event, and never by its id', () => {
+    const chart = trendsOf('@d5l0a1b2c3d4e5f6g7h8', 'purchase')
+    expect(chartQueryLabel(chart, kind => (kind === 'purchase' ? kind : 'Signed up'))).toBe('Signed up, purchase')
+    expect(chartQueryLabel(chart)).toBe('Saved event, purchase')
+  })
+
   it('names a row of any event as the chart does, also beside another', () => {
     expect(chartQueryLabel(trendsOf(''))).toBe('Any event')
     expect(chartQueryLabel(trendsOf('signup', '', ''))).toBe('signup, Any event')
@@ -148,5 +156,23 @@ describe('chartFiltersLabel', () => {
   it('says a filter in the words it is given, and those once', () => {
     const chosen = chart(equals('plan', 'pro'), equals('plan', 'team'), equals('seats', '5'), equals('role', 'admin'))
     expect(chartFiltersLabel(chosen, ({ property }) => property)).toBe('plan, seats and 1 more')
+  })
+})
+
+describe('what a saved event counts, in words', () => {
+  const counts = (...events: MessageInitShape<typeof EventFilterSchema>[]) =>
+    countsLabel(create(SavedEventSchema, { events }))
+  const PRO = { property: 'plan', operator: FilterOperator.EQUALS, value: 'pro' }
+
+  it('names each event, with its filters in brackets', () => {
+    expect(countsLabel(SIGNED_UP)).toBe('page_view (pathname /welcome) or account_created')
+    expect(counts({ kind: 'signin' }, { kind: 'login' }, { kind: 'page_view', filters: [PRO] })).toBe(
+      'signin, login, or page_view (plan pro)',
+    )
+  })
+
+  it('names all the filters of one alone', () => {
+    const country = { property: '$country', operator: FilterOperator.IN, values: ['IN', 'NP'] }
+    expect(counts({ kind: 'page_view', filters: [PRO, country] })).toBe('page_view (plan pro, country in India, Nepal)')
   })
 })

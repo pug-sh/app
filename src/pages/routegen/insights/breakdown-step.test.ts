@@ -2,10 +2,10 @@ import { create } from '@bufbuild/protobuf'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
 import { standardProperties } from '@/lib/well-known-events'
-import { firstStepWith, lacking, onlyStepDiffers, openedStep, useBreakdownStep } from './breakdown-step'
+import { firstStepWith, lacking, openedStep, useBreakdownStep } from './breakdown-step'
 
 // What the events of a step were sent with. Pug's own are listed for every event, also where none of them has one.
 const sent = (...own: string[]) =>
@@ -76,15 +76,6 @@ describe('an event that has not come in yet', () => {
     ['is left for a step with one of two', [unseen, SHOP.viewed, SHOP.paid], ['product_id', 'plan'], 2],
     ['is not taken as the last step', [SHOP.viewed, unseen], ['payment_method'], 1],
   ])('%s', (_, steps, properties, step) => expect(firstStepWith(steps, properties)).toBe(step))
-})
-
-it('tells a found step from an edit', () => {
-  const split = (breakdownStep?: number, property = 'payment_method') =>
-    create(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, breakdowns: [{ property }], breakdownStep })
-  expect(onlyStepDiffers(split(4), split(3))).toBe(true)
-  expect(onlyStepDiffers(split(4), split())).toBe(true)
-  expect(onlyStepDiffers(split(3), split(3))).toBe(false)
-  expect(onlyStepDiffers(split(4), split(3, 'cart_id'))).toBe(false)
 })
 
 describe('the step of a split', () => {

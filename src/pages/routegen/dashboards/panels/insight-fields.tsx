@@ -9,7 +9,7 @@ import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { eventCapReason, eventEntryCap } from '../../insights/constants'
-import { askedRows, rowsMeasure, takesAnyEvent } from '../../insights/event-rows'
+import { askedRows, rowsMeasure, takesAnyEvent, takesSavedEvents } from '../../insights/event-rows'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
@@ -124,6 +124,7 @@ export const InsightFields = ({
               seriesColors={eventRowColors(eventFilters.entries, sentRows, insightType)}
               getEventColor={getEventColor}
               unseen={unseen}
+              offersSaved={takesSavedEvents(insightType)}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
               capReason={eventCapReason(insightType)}

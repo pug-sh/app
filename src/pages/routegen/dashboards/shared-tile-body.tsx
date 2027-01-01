@@ -62,6 +62,8 @@ export const SharedTileBody = ({
     if (renderedTile.errorReason === ErrorReason.PERMISSION_DENIED && listsPeople(spec)) {
       return t`This chart lists people, so it isn't shown here.`
     }
+    if (renderedTile.errorReason === ErrorReason.SAVED_EVENT_DELETED)
+      return t`This chart counts an event that was deleted.`
     const boardReason = boardBlockedReason(spec, granularity)
     // Alone, it had its rows by day if the dates had room for them.
     if (boardReason && alone) return granularityDisabledReason(Granularity.DAY, asked)
@@ -75,6 +77,7 @@ export const SharedTileBody = ({
         tile={tile}
         spec={spec}
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
+        eventNames={outcome.case === 'result' ? outcome.value.eventNames : undefined}
         error={failure && (reasonMessage(ErrorReason[renderedTile.errorReason]) ?? failure)}
         limitReason={failure ? refusedReason() : undefined}
         granularity={granularity}

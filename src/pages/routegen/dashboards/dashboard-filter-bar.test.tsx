@@ -5,13 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 
 const { getSchema } = vi.hoisted(() => ({ getSchema: vi.fn() }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ getFilterSchema: getSchema }) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return { insightsRPCAtom: atom({ getFilterSchema: getSchema }), savedEventsRPCAtom: atom(savedEventsRPC) }
 })
 vi.mock('@/data/workspace.atoms', async () => {
   const { atom } = await import('jotai')
@@ -186,6 +190,51 @@ describe('dashboard shared filter loading', () => {
     expect(screen.getByText('tenant')).toBeTruthy()
     fireEvent.click(screen.getByText('Clear all'))
     expect(onChange).toHaveBeenCalledWith([])
+  })
+})
+
+describe('the filters of a dashboard with saved events', () => {
+  const events = [SIGNED_UP_KIND, OLD_TRIAL_KIND, 'purchase'].map(kind => ({ event: { kind } }))
+  const tile = create(DashboardTileSchema, { content: { case: 'insight', value: { spec: { events } } } })
+  const LISTED = create(ListResponseSchema, { savedEvents: [SIGNED_UP, OLD_TRIAL] })
+  const has: Record<string, string[]> = {
+    page_view: ['shared', 'url'],
+    account_created: ['shared', 'plan'],
+    purchase: ['shared', 'amount'],
+  }
+  const open = async () => {
+    render(
+      <Provider store={createStore()}>
+        <DashboardFilterBar tiles={[tile]} filters={[]} onChange={vi.fn()} />
+      </Provider>,
+    )
+    await act(async () => openPicker())
+  }
+
+  beforeEach(() => {
+    savedEventsRPC.list.mockReset().mockResolvedValue(LISTED)
+    getSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
+      create(GetFilterSchemaResponseSchema, {
+        events: Object.keys(has).map(name => ({ name })),
+        customPropertyKeys: has[eventKind]?.map(name => ({ name })),
+      }),
+    )
+  })
+
+  it('are on what the events that these count have too, and nobody asks for one by its id', async () => {
+    await open()
+    await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('shared'))
+    const asked = getSchema.mock.calls.map(([{ eventKind }]) => eventKind).sort()
+    expect(asked).toEqual(['', 'account_created', 'page_view', 'purchase'])
+  })
+
+  it('wait until it is known what they count, which can be asked again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    savedEventsRPC.list.mockRejectedValueOnce(new Error('down'))
+    await open()
+    expect(screen.queryByTestId('available')).toBeNull()
+    fireEvent.click(await screen.findByText('Could not load filters. Retry'))
+    await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('shared'))
   })
 })
 

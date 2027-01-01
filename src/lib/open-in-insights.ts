@@ -22,6 +22,7 @@ import { namesOnePerson } from '@/lib/identity-traits'
 import { chartHref, listTarget, takesEither } from '@/lib/insights-link'
 import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { PROPERTY_NAME } from '@/lib/query-limits'
+import type { Saved } from '@/lib/saved-events'
 import { tsToDate } from '@/lib/timestamp'
 import { parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { isIncompleteNumericAggregation, percentileOf } from '@/pages/routegen/insights/constants'
@@ -241,7 +242,7 @@ export const peopleChartHref = ({
  */
 export const listedChartHref = (
   { spec }: Pick<FunnelPeople, 'spec'>,
-  { range, propFilters }: { range: TimeRange; propFilters: readonly ActiveFilter[] },
+  { range, propFilters, saved }: { range: TimeRange; propFilters: readonly ActiveFilter[]; saved?: Saved },
 ) => {
   const window = upToNow(range)
   // In one group with the list's filters, what matches either of two would come to need both.
@@ -251,7 +252,7 @@ export const listedChartHref = (
     InsightQuerySpecSchema,
     filterGroupFields([...parseSpecPropFilters(spec), ...propFilters]),
   ).filterGroups
-  return chartHref(own, window, autoGranularity(window), { exactStart: true })
+  return chartHref(own, window, autoGranularity(window), { exactStart: true, saved })
 }
 
 /**
