@@ -61,18 +61,6 @@ const CUT_NAME = `export function fitLabel(polygon, options) {
   return longest;
 }`.replaceAll('\n', ' ')
 
-// Where neither side of the pointer has room for the box, as on a phone, upstream lets it run past the page, or the tile
-// of a dashboard, which cut it. It stops at their left edge, or at the right one where it is wider than they are, since
-// its numbers are on that side.
-const KEEP_IN_VIEW = `function keepInView(left, width, container) {
-  if (left >= 0) return left;
-  let edge = container;
-  while (edge.parentElement && !/clip|hidden|auto|scroll/.test(getComputedStyle(edge).overflowX)) edge = edge.parentElement;
-  const view = edge.getBoundingClientRect();
-  const start = view.left - container.getBoundingClientRect().left;
-  return Math.max(left, Math.min(start + 4, start + view.width - width - 4));
-}`.replaceAll('\n', ' ')
-
 // bklit pads the y-domain a tenth past the peak, then rounds it at d3's default ten ticks while labelling five, so plots
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
 const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
@@ -90,9 +78,23 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
       'const bars = xEdgeInset > 0 && !xDomain; return scaleTime()\n      .domain(bars ? plotData.map(xAccessor) : [minTime, maxTime])\n      .range(bars ? plotData.map((_, i) => (2 * i + 1) * xEdgeInset) : [xEdgeInset, innerWidth - xEdgeInset]);',
     ],
   ],
+  // Upstream draws the box under the pointer in its chart, where a dashboard's tile cuts it. Here it lies over the page,
+  // and has a top of its own where the window ends.
   'tooltip/tooltip-box.tsx': [
-    ['function resolveTooltipTarget(', `${KEEP_IN_VIEW} function resolveTooltipTarget(`],
-    ['const tx = target.left;', 'const tx = keepInView(target.left, tooltipWidthRef.current, container);'],
+    [
+      'import { chartCssVars, useChartPortalContainer } from "../chart-context";',
+      'import { chartCssVars, useChartPortalContainer } from "../chart-context"; import { placeBox, useBoxLayer } from "@/pages/routegen/insights/charts/box-layer";',
+    ],
+    [
+      'const { tooltipBoxSpring } = useChartConfig();',
+      'const chart = container; container = useBoxLayer(chart); const { tooltipBoxSpring } = useChartConfig();',
+    ],
+    [
+      'const updateFlip = () =>',
+      'Object.assign(target, placeBox({ ...target, top: (animate ? topOverride : undefined) ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, chart, container)); const updateFlip = () =>',
+    ],
+    ['if (topOverride === undefined) {', '{'],
+    ['(topOverride ?? animatedTop)', 'animatedTop'],
   ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
