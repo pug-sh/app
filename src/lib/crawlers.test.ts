@@ -105,6 +105,7 @@ describe('specReadsBotOnlyData', () => {
 // A funnel can need bots for what only they do in it, and still have people by the rest.
 describe('onlyBotsFinish', () => {
   const view = { event: { kind: 'page_view' } }
+  const { filters } = scope('', '$crawler_category')
   it.each([
     ['an event of crawlers', { events: [view, { event: { kind: 'crawler_request' } }] }, true],
     ['a saved one that only they do', { events: [view, { event: { kind: READ_BY_AI_KIND } }] }, true],
@@ -112,6 +113,7 @@ describe('onlyBotsFinish', () => {
     ['that one with a filter that people fail', { events: [{ event: scope(READ_KIND, '$crawler_category') }] }, true],
     ['one that people alone do', { events: [view, { event: { kind: SIGNED_UP_KIND } }] }, false],
     ['a deleted one, of which nobody knows', { events: [view, { event: { kind: OLD_TRIAL_KIND } }] }, false],
+    ['a filter of its own that people fail', { events: [view], filterGroups: [{ filters }] }, true],
   ])('tells it of a funnel with %s', (_, spec, onlyBots) => {
     const funnel = create(InsightQuerySpecSchema, spec)
     expect(onlyBotsFinish(funnel, [SIGNED_UP, READ_BY_AI, READ, OLD_TRIAL])).toBe(onlyBots)
