@@ -139,6 +139,16 @@ describe('isOneBucket', () => {
     const note = noted(origin, new Date(start), end ? new Date(end) : undefined)
     expect(isOneBucket(note, timeZone, now)).toBe(is)
   })
+
+  it.each([
+    ['back', '2026-11-01T04:00Z', '2026-11-08T05:00Z'],
+    ['forward', '2027-03-14T05:00Z', '2027-03-21T04:00Z'],
+  ])('ends the days after a Sunday with the week when the clocks go %s', (_, sunday, next) => {
+    const note = noted(PERSON, new Date(sunday))
+    const end = new Date(next)
+    const asked = [new Date(end.getTime() - MINUTE_MS), end]
+    expect(asked.map(at => isOneBucket(note, 'America/New_York', at))).toEqual([false, true])
+  })
 })
 
 type Window = MessageInitShape<typeof ComparedWindowSchema>

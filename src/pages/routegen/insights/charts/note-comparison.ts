@@ -66,7 +66,9 @@ export const isOneBucket = ({ origin, startTime, endTime }: Annotation, timeZone
       by => startsOne(start, by) && nextZoneBucket(start, by, timeZone)?.getTime() === end.getTime(),
     )
   }
-  return startsOne(end, Granularity.WEEK) && now.getTime() - end.getTime() >= WEEK_MS
+  // Not 168 hours on: a week in which the clocks change is an hour longer or shorter.
+  const weekEnd = startsOne(end, Granularity.WEEK) ? nextZoneBucket(end, Granularity.WEEK, timeZone) : null
+  return weekEnd !== null && now >= weekEnd
 }
 
 // What was compared: the week after a note, as much of it as has passed, or the day, the days or the hours of a range.
