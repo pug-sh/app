@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure, getConfig } from '@testing-library/react'
 import { Storage } from 'happy-dom'
 import { getDefaultStore } from 'jotai'
 import { afterEach } from 'vitest'
@@ -63,6 +63,20 @@ if (typeof Animation !== 'undefined') {
   }
   globalThis.Animation = StartableAnimation
 }
+
+// A wait (`findBy`, `waitFor`) ends with a timer, and React runs the effects of what it has just drawn in the next turn of
+// the event loop. On a busy machine the timer comes first, and a click right after the wait reaches nobody: Jotai's
+// `useAtom` starts to listen in an effect, as a page does to keys. So a wait lasts until that turn is over.
+const nextTurn = globalThis.setImmediate // The real one, whatever timers a test puts in its place.
+const { asyncWrapper } = getConfig()
+configure({
+  asyncWrapper: wait =>
+    asyncWrapper(async () => {
+      const result = await wait()
+      await new Promise(resolve => nextTurn(resolve))
+      return result
+    }),
+})
 
 // Tests import their globals from 'vitest' explicitly (no `globals: true`), which also means RTL's
 // automatic teardown never registers: it hooks the global afterEach. Unmount here instead, or a
