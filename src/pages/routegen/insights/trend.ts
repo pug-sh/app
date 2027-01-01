@@ -124,8 +124,12 @@ const fitLine = (places: readonly number[], values: readonly number[], season: n
 
   const left = squares(rest)
   const alike = left > 0 ? Math.min(0.95, Math.max(0, sum(rest.slice(1), (each, i) => each * rest[i]) / left)) : 0
-  const free = Math.max(3, ((count - new Set(weekdays).size - 1) * (1 - alike)) / (1 + alike))
-  const byChance = free * Math.log1p((slope ** 2 * across) / left) <= 3.84 // chi-squared, one degree, 1 in 20
+  // What the line and the weekdays leave to judge it by: two of four weeks, one of three months.
+  const own = count - new Set(weekdays).size - 1
+  const free = Math.max(Math.min(own, 3), (own * (1 - alike)) / (1 + alike))
+  // 1 in 20, by chi-squared with one degree. It lets chance through too often where fewer than three are left.
+  const limit = own < 3 ? 4.66 : 3.84
+  const byChance = free * Math.log1p((slope ** 2 * across) / left) <= limit
 
   // The days without their weekdays, and what the best single step leaves of their distances.
   const level = rest.map((each, i) => each + slope * (places[i] - middle))
