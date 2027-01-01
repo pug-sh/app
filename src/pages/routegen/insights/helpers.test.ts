@@ -321,6 +321,30 @@ describe('buildChartData', () => {
       expect(times(data)).toEqual([8, 15, 22].map(d => day(d).getTime()))
       expect(data.map(d => d.values[0])).toEqual([4, 0, 6])
     })
+
+    // An answer leaves out the empty weeks that its range starts with.
+    it.each<[name: string, zone: string, from: string, empty: string[], answered: string]>([
+      ['a Wednesday', 'UTC', '2026-03-04T00:00Z', ['2026-03-01T00:00Z', '2026-03-08T00:00Z'], '2026-03-15T00:00Z'],
+      ['a Saturday', 'UTC', '2026-03-07T00:00Z', ['2026-03-01T00:00Z', '2026-03-08T00:00Z'], '2026-03-15T00:00Z'],
+      ['a Sunday', 'UTC', '2026-03-08T00:00Z', ['2026-03-08T00:00Z'], '2026-03-15T00:00Z'],
+      ['a Wednesday', 'Asia/Kolkata', '2026-03-10T18:30Z', ['2026-03-07T18:30Z'], '2026-03-14T18:30Z'],
+      // The clocks went forward on March 8.
+      [
+        'a Wednesday',
+        'America/New_York',
+        '2026-03-04T05:00Z',
+        ['2026-03-01T05:00Z', '2026-03-08T05:00Z'],
+        '2026-03-15T04:00Z',
+      ],
+    ])('starts on a Sunday of that server too, over a range from %s in %s', (_, zone, from, empty, answered) => {
+      const range = { from: new Date(from), to: new Date(Date.parse(answered) + 5 * 86_400_000) }
+      const pts: [Date, number][] = [[new Date(answered), 5]]
+      const data = buildChartData([seriesAt('page_view', pts)], Granularity.WEEK, zone, range)
+      expect(data.map(({ date, values }) => [date.getTime(), values[0]])).toEqual([
+        ...empty.map(start => [Date.parse(start), 0]),
+        [Date.parse(answered), 5],
+      ])
+    })
   })
 
   // A backend without bucketExpr's DateTime cast stamps weeks at the ClickHouse server's midnight (UTC in these
@@ -337,6 +361,19 @@ describe('buildChartData', () => {
       })
       expect(times(data)).toEqual([day(8).getTime(), Date.UTC(2026, 2, 14, 18, 30), day(22).getTime()])
       expect(data.map(d => d.values[0])).toEqual([4, 0, 6])
+    })
+
+    it('fills the weeks before its first, and adds none to a range that starts on the same Sunday', () => {
+      const istMidnight = (d: number) => new Date(Date.UTC(2026, 2, d - 1, 18, 30))
+      const startsFrom = (from: Date) =>
+        times(
+          buildChartData([seriesAt('page_view', [[day(15), 4]])], Granularity.WEEK, 'Asia/Kolkata', {
+            from,
+            to: day(20),
+          }),
+        )
+      expect(startsFrom(istMidnight(4))).toEqual([istMidnight(1), istMidnight(8), day(15)].map(d => d.getTime()))
+      expect(startsFrom(istMidnight(15))).toEqual([day(15).getTime()])
     })
 
     it('adds nothing between consecutive weeks west of the server', () => {

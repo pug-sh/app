@@ -118,12 +118,22 @@ export const civilToInstant = (c: ZonedCivil, timeZone: string) => {
 const midnightOf = (timeZone: string, year: number, month: number, day: number) =>
   civilToInstant({ year, month, day, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 
+// 0 is Sunday. It goes by the calendar, so the civil date is enough.
+const weekdayOf = ({ year, month, day }: Record<string, number>) => new Date(Date.UTC(year, month - 1, day)).getUTCDay()
+const MONDAY = 1
+
 // Floor `instant` to the start of its bucket at `granularity`, computed in `timeZone`,
 // matching the server's ClickHouse bucket functions (a week starts on Monday, per
 // toMonday). HOUR also aligns in-zone, which matters for fractional-offset zones
 // (e.g. IST's :30 boundary). A bad zone throws in Intl: return the instant
-// unchanged (the server falls back to UTC).
-export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZone: string): Date => {
+// unchanged (the server falls back to UTC). `weekStart` is a start of the server's
+// own weeks, where those may be on another weekday.
+export const floorToZoneBucket = (
+  instant: Date,
+  granularity: Granularity,
+  timeZone: string,
+  weekStart?: Date,
+): Date => {
   try {
     const p = zonedParts(timeZone, instant)
     // By how much of it has passed, not by its name: two hours share one when the clocks go back.
@@ -132,9 +142,8 @@ export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZ
     }
     if (granularity === Granularity.MONTH) return midnightOf(timeZone, p.year, p.month, 1)
     if (granularity === Granularity.WEEK) {
-      // Day-of-week is calendar-based; derive it from the civil date, then step back to Monday.
-      const sinceMonday = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7
-      return midnightOf(timeZone, p.year, p.month, p.day - sinceMonday)
+      const firstDay = weekStart ? weekdayOf(zonedParts(timeZone, weekStart)) : MONDAY
+      return midnightOf(timeZone, p.year, p.month, p.day - ((weekdayOf(p) - firstDay + 7) % 7))
     }
     if (granularity === Granularity.DAY) return midnightOf(timeZone, p.year, p.month, p.day)
     // MINUTE / UNSPECIFIED / anything else: don't second-guess the boundary.

@@ -166,6 +166,23 @@ it('compares whole weeks alone, also of a server that still starts them on Sunda
   expect(changeOf(now, before, { granularity: WEEK })).toEqual({ percent: 0 })
 })
 
+// Its answer leaves out a week without events. The range had one from December 6, so there are three whole ones.
+it("counts an empty first week by that server's Sundays too", () => {
+  const now = {
+    from: '2026-12-02T00:00:00Z',
+    first: '2026-12-06T00:00:00Z',
+    to: NOW,
+    rows: [[Number.NaN, 700, 700, 350]],
+  }
+  const before = {
+    from: '2026-11-04T00:00:00Z',
+    first: '2026-11-01T00:00:00Z',
+    to: now.from,
+    rows: [[400, 700, 700, 700, 300]],
+  }
+  expect(changeOf(now, before, { granularity: WEEK })).toEqual({ percent: expect.closeTo(-33.3, 1) })
+})
+
 it("goes by an average day's people, and by the sum of anything that adds up", () => {
   const now = { from: '2026-12-26T00:00:00Z', to: '2026-12-28T00:00:00Z', rows: [[30, 60]] }
   const before = { from: '2026-12-24T00:00:00Z', to: '2026-12-26T00:00:00Z', rows: [[40, 50]] }
