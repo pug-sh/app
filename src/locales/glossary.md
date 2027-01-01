@@ -213,6 +213,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | test an idea, tested | evaluar, evaluada | what Pug does with it. “Comprobar” is also to prove, and “Probar ahora” reads as a free trial |
 | hold up | confirmarse | what an idea does whose people did better than others like them |
 | others like them | personas similares | the people whom those of an idea are compared with. “Similares” over a column, “casos similares” where they can be visits too |
+| worth trying, not worth pushing | vale la pena probar, no vale la pena insistir | what the Ideas page says of a thing that people do |
+| reach a goal or a result | llegar a “{goal}”, alcanzar el resultado “{result}” | “Alcanzar” needs the noun before the name |
 | likely real, could be chance | probablemente real, podría ser casualidad | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
 | do an event | activar un evento | did it is “lo hizo”, and “Con esto” over a column of shares: “Lo hicieron 34 %” says that 34 % did it |
@@ -404,6 +406,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | test an idea, tested | testar, testada | what Pug does with it |
 | hold up | confirmar-se | what an idea does whose people did better than others like them |
 | others like them | pessoas semelhantes | the people whom those of an idea are compared with. “Semelhantes” over a column, “casos semelhantes” where they can be visits too |
+| worth trying, not worth pushing | vale a pena tentar, não vale a pena insistir | what the Ideas page says of a thing that people do |
+| reach a goal or a result | chegar a “{goal}”, chegar ao resultado “{result}” | |
 | likely real, could be chance | provavelmente real, pode ser obra do acaso | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
 | do an event | acionar um evento | did it is “fez isso”, and “Quem fez” over a column of shares: “Fizeram 34%” says that 34% did it |
@@ -517,6 +521,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | test an idea, tested | проверить идею, проверена | what Pug does with it |
 | hold up | подтверждаться | what an idea does whose people did better than others like them |
 | others like them | похожие на них | the people whom those of an idea are compared with |
+| worth trying, not worth pushing | стоит попробовать, не стоит продвигать | what the Ideas page says of a thing that people do |
+| reach a goal or a result | дойти до результата «{goal}» | the noun goes before the name, which can't be declined |
 | likely real, could be chance | вряд ли случайность; возможно, случайность | what a difference between groups or periods is. «Реально» is colloquial |
 | visit | визит | in an idea, one visitor on one day |
 | do an event | произойти, быть | «у кого второго события не было». Those who did it are «кто это сделал»: «на каждого, кто это сделал» |
@@ -553,6 +559,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Retry | Повторить | |
 | Try again | Попробовать ещё раз | «Попробуйте ещё раз» in a sentence |
 | Dismiss | Скрыть | |
+| dismiss a notification | закрыть | on a phone or a computer |
 | Duplicate | Создать копию | |
 | Copy | Копировать | in a menu beside Duplicate it is «Копировать в буфер обмена», or the two read the same |
 | Paste, Import, Export | Вставить, Импортировать, Экспортировать | |
@@ -672,6 +679,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | test an idea, tested | 验证 | what Pug does with it |
 | hold up | 成立 | what an idea does whose people did better than others like them |
 | others like them | 类似的人 | the people whom those of an idea are compared with |
+| worth trying, not worth pushing | 值得一试, 不值得投入 | what the Ideas page says of a thing that people do |
+| reach a goal or a result | 达成“{goal}” | |
 | likely real, could be chance | 很可能是真实差异, 可能只是偶然 | what a difference between groups is. Of a change since the period before it is 很可能是真实变化 |
 | visit | 访问 | in an idea, one visitor on one day: 3次访问 |
 | do an event | 触发事件 | did it is 这样做过, and those who did it are 触发者 in a value for each of them: 触发者人均值 |
@@ -730,6 +739,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Undo, Redo | 撤销, 重做 | |
 | Retry, Try again | 重试 | 请重试 in a sentence |
 | Dismiss | 忽略 | |
+| dismiss a notification | 清除 | on a phone or a computer. 忽略 is to take no notice of it, which sends no event |
 | Copy | 复制 | |
 | Duplicate | 创建副本 | |
 | Paste, Import, Export | 粘贴, 导入, 导出 | |

@@ -77,16 +77,20 @@ const { displayName: NAME } = CreateRequestSchema.field
 export const cutName = (name: string) => displayName.cutName(name, NAME)
 export const cleanName = (name: string) => displayName.cleanName(name, NAME)
 
+/** An event's own name, written as words. */
+export const kindInWords = (kind: string) => {
+  const words = kind
+    .split(/[_.-]+/)
+    .join(' ')
+    .trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
 // What a goal is called until someone names it: what the server would call the same thing. An event about one page or
 // screen goes by that, or they would all be called alike.
 export const goalName = (choice: GoalChoice) => {
   if (choice.type === 'button') return cleanName(choice.text)
   if (choice.type === 'page') return choice.path.trim() && cleanName(pagePath(choice.path))
   const what = aboutWhat(create(EventFilterSchema, eventOf(choice)))
-  if (what) return cleanName(what)
-  const words = choice.entry.kind
-    .split(/[_.-]+/)
-    .join(' ')
-    .trim()
-  return cleanName(words.charAt(0).toUpperCase() + words.slice(1))
+  return cleanName(what || kindInWords(choice.entry.kind))
 }

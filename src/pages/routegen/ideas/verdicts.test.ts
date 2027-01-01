@@ -1,10 +1,9 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { i18n } from '@/lib/language'
 import { at, comparison, INVITED, idea, reaching, SHARES, test, UNTESTED, WAITING } from '@/test/ideas'
 import { speak } from '@/test/speak'
-import { allSharesOf, baseLine, obstacleTo, sharesOf, VERDICT_LABELS, waitingLine } from './verdicts'
+import { allSharesOf, doNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
 const NOW = new Date('2026-09-21T12:00:00Z')
 const SIGN_UP = reaching({ kind: 'signed_up' })
@@ -13,19 +12,38 @@ const SIGN_UP = reaching({ kind: 'signed_up' })
 beforeEach(() => void vi.setSystemTime(NOW))
 afterEach(() => void vi.useRealTimers())
 
-it('has words for every verdict', () => {
-  const words = Object.entries(VERDICT_LABELS).map(([verdict, label]) => [Verdict[+verdict], label && i18n._(label)])
-  expect(Object.fromEntries(words)).toEqual({
-    UNSPECIFIED: undefined,
-    HOLDS_UP: 'Holds up',
-    ONLY_KEEN: 'Only shows who is keen',
-    NO_DIFFERENCE: 'Makes no difference',
-    OTHER_WAY: 'Goes the other way',
-    NOT_THROUGHOUT: 'Not the whole time',
-    ALMOST_EVERYBODY: 'Almost everybody does it',
-    NEEDS_MORE_PEOPLE: 'Needs more people',
-    STOPPED_HOLDING_UP: 'Stopped holding up',
-    CANNOT_TELL: "Can't tell",
+describe('how many do it now', () => {
+  const of1000 = (init: Parameters<typeof test>[1], createTime = at('2026-08-01')) =>
+    doNow(idea({ createTime, test: test(Verdict.HOLDS_UP, { firstArrivalTime: at('2026-06-22'), ...init }) }))
+
+  it('is a share of all who came', () => {
+    expect(of1000({ comparison: { didCount: 30n } })).toBe(0.03)
+  })
+
+  // Once they are enough, only those who came after the idea was written down are compared.
+  it('takes in those from before the idea was written down', () => {
+    const parts = { comparison: { didCount: 30n }, earlierComparison: { didCount: 50n } }
+    expect(of1000(parts)).toBe(0.08)
+    // All who came did so after that, and the other number is from a test of last year.
+    expect(of1000(parts, at('2026-06-01'))).toBe(0.03)
+  })
+
+  // Ten times as many can have come by the next night.
+  it('is unknown where the comparison is from an older test than those who came', () => {
+    const comparison = { didCount: 30n }
+    expect(of1000({ comparison, comparisonTime: at('2026-09-20') })).toBe(0.03)
+    expect(of1000({ comparison, comparisonTime: at('2026-09-19') })).toBeUndefined()
+  })
+
+  it('is unknown without a test, without a comparison, and where nobody came', () => {
+    expect(doNow(UNTESTED)).toBeUndefined()
+    expect(of1000({})).toBeUndefined()
+    expect(of1000({ comparison: { didCount: 0n }, arrivalCount: 0n })).toBeUndefined()
+  })
+
+  // The two are counted at different moments.
+  it('is never more than everybody', () => {
+    expect(of1000({ comparison: { didCount: 1004n } })).toBe(1)
   })
 })
 
@@ -198,26 +216,5 @@ describe('an idea that more people would not help', () => {
     expect(obstacleTo(INVITED)).toBeUndefined()
     expect(obstacleTo(UNTESTED)).toBeUndefined()
     expect(obstacleTo(WAITING)).toBeUndefined()
-  })
-})
-
-describe('how many get there anyway', () => {
-  const among = (arrivalCount: bigint, reachedCount: bigint, isAboutReturn = true) =>
-    baseLine(test(Verdict.NO_DIFFERENCE, { arrivalCount, reachedCount }), isAboutReturn)
-
-  it('counts them out of a round number', () => {
-    expect(among(28_548n, 6309n)).toBe('22 of 100 new people do')
-    expect(among(28_548n, 6309n, false)).toBe('22 of 100 visits do')
-    expect(among(100_000n, 412n, false)).toBe('4 of 1,000 visits do')
-    expect(among(100_000n, 10n)).toBe('1 of 10,000 new people does')
-    expect(among(1_000_000n, 20n)).toBe('fewer than 1 of 10,000 new people do')
-  })
-
-  it('counts them one by one while there are few', () => {
-    expect(among(84n, 6n)).toBe('6 of 84 new people so far')
-    expect(among(84n, 20n)).toBe('20 of 84 new people so far')
-    expect(among(1n, 0n, false)).toBe('0 of 1 visit so far')
-    // Plenty came, and nine of them can be chance.
-    expect(among(5000n, 9n)).toBe('9 of 5,000 new people so far')
   })
 })

@@ -134,12 +134,15 @@ type IdeaFields = {
 }
 
 // Writes an idea down, and tests it behind that. What comes back can be one the project has already, or had, with its
-// test.
+// test. An answer without it leaves that to the next list.
 export const writeIdeaAtom = atom(null, async (get, set, fields: IdeaFields) => {
   const project = get(projectAtom)
   const { idea } = await get(ideasRPCAtom).create(fields, { headers: project.headers })
   trackFeature({ featureId: 'ideas.add', featureName: 'Add an idea' })
-  if (!idea) return undefined
+  if (!idea) {
+    set(changeIdeasAtom, project)
+    return undefined
+  }
   set(changeIdeasAtom, project, ideas => (ideas.some(({ id }) => id === idea.id) ? ideas : [idea, ...ideas]))
   if (!idea.test) void set(runTestAtom, idea, project)
   return idea

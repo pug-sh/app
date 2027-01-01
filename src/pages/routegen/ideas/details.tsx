@@ -1,11 +1,14 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useSetAtom } from 'jotai'
-import { type ReactNode, useRef, useState } from 'react'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { Flag } from 'lucide-react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Idea, MonthComparison } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { Can } from '@/auth/can'
+import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
+import { Can, useCan } from '@/auth/can'
 import BusyLabel from '@/components/busy-label'
+import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -17,12 +20,20 @@ import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { cleanName, cutName } from '../goals/goal-event'
+import { goalsAtom, MAX_GOALS } from '../goals/goals.atoms'
+import type { Aim } from './aims'
 import { IdeaLinks } from './idea-links'
 import { deleteIdeaAtom, renameIdeaAtom, type TestRun, testIdeaAtom } from './ideas.atoms'
+import { HowFew, MissedNights, missesNights } from './no-answer'
 import { Sentences } from './sentences'
-import { DAY_MS, monthsOf } from './verdicts'
+import { ReplaceGoal, SetAsGoal } from './set-as-goal'
+import { shareFormat } from './shares'
+import { RawEvent, ResultName } from './thing-name'
+import { useIsHere } from './use-is-here'
+import { allSharesOf, DAY_MS, isEarly, monthsOf, sharesOf } from './verdicts'
 
 const QUIET = 'font-normal text-muted-foreground'
+const HEAD = cn('pb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider')
 
 const monthName = (month: string, now: Date) => {
   const first = new Date(`${month}-01T00:00:00Z`)
@@ -36,7 +47,6 @@ const monthName = (month: string, now: Date) => {
   return capitalized(format.format(first))
 }
 
-// Each month right under the two numbers that it is a part of.
 const Months = ({
   months,
   format,
@@ -46,30 +56,55 @@ const Months = ({
   format: (share: number) => string
   now: Date
 }) => (
-  <table aria-label={t`Month by month`} className="w-full table-fixed tabular-nums @max-2xl:w-auto">
-    <colgroup className="@max-2xl:hidden">
-      <col style={{ width: `${(26 / 56) * 100}%` }} />
-      <col style={{ width: `${(10 / 56) * 100}%` }} />
-      <col style={{ width: `${(20 / 56) * 100}%` }} />
-    </colgroup>
-    <tbody className="text-muted-foreground">
-      {months.map(({ month, reachedShare, othersReachedShare }) => {
-        const did = format(reachedShare)
-        const others = format(othersReachedShare)
-        return (
-          <tr key={month}>
-            <th scope="row" className="py-1 pl-9 text-left font-normal @max-2xl:pr-6 @max-2xl:pl-0">
-              {monthName(month, now)}
-            </th>
-            <td className="py-1 text-right @max-2xl:hidden">{did}</td>
-            <td className="py-1 text-right @max-2xl:hidden">{others}</td>
-            <td className="hidden py-1 @max-2xl:table-cell">{t`${did}, against ${others}`}</td>
-          </tr>
-        )
-      })}
+  <table aria-label={t`Month by month`} className="tabular-nums">
+    <thead>
+      <tr className="text-left">
+        <th className={cn(HEAD, 'pr-8')}>
+          <Trans context="over dates">Month</Trans>
+        </th>
+        <th className={cn(HEAD, 'pr-8 text-right')}>
+          <Trans context="those who did it, over a column">Did it</Trans>
+        </th>
+        <th className={cn(HEAD, 'text-right')}>
+          <Trans>Others like them</Trans>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {months.map(({ month, reachedShare, othersReachedShare }) => (
+        <tr key={month}>
+          <th scope="row" className="py-0.5 pr-8 text-left font-normal text-muted-foreground">
+            {monthName(month, now)}
+          </th>
+          <td className="py-0.5 pr-8 text-right">{format(reachedShare)}</td>
+          <td className="py-0.5 text-right text-muted-foreground">{format(othersReachedShare)}</td>
+        </tr>
+      ))}
     </tbody>
   </table>
 )
+
+// How many get there whatever they do, or nobody could tell whether those shares are high.
+const Everybody = ({
+  idea: { test },
+  share,
+  result,
+}: {
+  idea: Idea
+  // Of all who came. None before they are enough to speak of one.
+  share?: string
+  result?: ReactNode
+}) => {
+  if (test && isEarly(test)) return test.arrivalCount > 0n && <HowFew test={test} name={result} />
+  if (!share) return null
+  return result ? (
+    <Trans>
+      Of all visits, {share} reach {result}.
+    </Trans>
+  ) : (
+    <Trans>Of all new people, {share} come back in their second week.</Trans>
+  )
+}
 
 const Rename = ({ idea, onClose }: { idea: Idea; onClose: () => void }) => {
   const rename = useSetAtom(renameIdeaAtom)
@@ -92,7 +127,7 @@ const Rename = ({ idea, onClose }: { idea: Idea; onClose: () => void }) => {
     } catch (err) {
       setSaving(false)
       const failed = t`Couldn't rename the idea`
-      // An idea that is gone takes its row away, and an error in it as well.
+      // An idea that is gone takes its place on the page away, and an error in it as well.
       if (errorReason(err) === 'IDEA_NOT_FOUND') toastRPCError(err, failed)
       else setError(rpcErrorMessage(err, failed))
     }
@@ -144,6 +179,7 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
   const [asked, setAsked] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const button = useTakeBack(asked, () => setAsked(false))
+  const isHere = useIsHere()
 
   const press = async () => {
     if (!asked) {
@@ -153,7 +189,7 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
     setDeleting(true)
     try {
       await remove(idea)
-      onDeleted()
+      if (isHere()) onDeleted()
     } catch (err) {
       setDeleting(false)
       setAsked(false)
@@ -182,27 +218,14 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
 // How old a test gets where pug tests every night.
 const FRESH_MS = 2 * DAY_MS
 
-// A new test for an idea that has one: where pug doesn't test at night, after one that failed, and after one that came
-// too early.
-const TestAgain = ({
-  idea,
-  run,
-  wasEarly,
-  nightly,
-  now,
-}: {
-  idea: Idea
-  run?: TestRun
-  wasEarly: boolean
-  nightly: boolean
-  now: Date
-}) => {
+// A new test for an idea that has an answer: where pug doesn't test at night, and after one that failed.
+const TestAgain = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nightly: boolean; now: Date }) => {
   const test = useSetAtom(testIdeaAtom)
   // It stays after a press, with the focus on it, though the test isn't old any more.
   const [pressed, setPressed] = useState(false)
   const tested = tsToDate(idea.test?.testTime)
   const isOld = !!tested && now.getTime() - tested.getTime() > FRESH_MS
-  if (!tested || !(isOld || wasEarly || pressed || run)) return null
+  if (!tested || !(isOld || pressed || run)) return null
   const running = run === 'running'
   const failed = !!run && !running
   return (
@@ -238,61 +261,119 @@ const TestAgain = ({
   )
 }
 
-export const OpenedIdea = ({
+const IsGoal = ({ goalId, ref }: { goalId: string; ref: RefObject<HTMLAnchorElement | null> }) => (
+  <ProjectLink
+    ref={ref}
+    href={`/goals?open=${goalId}`}
+    className={cn(
+      'mr-2.5 inline-flex h-7 items-center gap-1.5 rounded-sm text-xs whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+    )}
+  >
+    <Flag className="size-3.5" />
+    <Trans>Is a goal</Trans>
+  </ProjectLink>
+)
+
+/** Everything that pug knows about an idea, and what can be done with it. */
+export const Details = ({
   idea,
+  aim,
+  goal,
+  goalId,
+  canSet,
   run,
-  result,
-  format,
-  besideShares,
-  wasEarly,
+  isUntested,
   nightly,
   now,
   onDeleted,
 }: {
   idea: Idea
+  aim: Aim<Goal>
+  // The goal that it is itself, and its id, which is known also where the goals couldn't be read.
+  goal?: Goal
+  goalId?: string
+  // Whether it is worth having as a goal.
+  canSet: boolean
   run?: TestRun
-  result?: ReactNode
-  format: (share: number) => string
-  // Whether its section has columns for the shares, which move what the row says to the right.
-  besideShares: boolean
-  // Whether a new test could answer what the last one couldn't.
-  wasEarly: boolean
+  // Whether its first test is still to come. That one is started above.
+  isUntested: boolean
   nightly: boolean
   now: Date
   onDeleted: () => void
 }) => {
   const { event, test } = idea
+  const can = useCan()
+  const goalCount = useAtomValue(goalsAtom)?.goals?.length ?? 0
   const [renaming, setRenaming] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  const [wasSet, setWasSet] = useState(false)
   const rename = useRef<HTMLButtonElement>(null)
-  const months = monthsOf(idea)
+  const goalLink = useRef<HTMLAnchorElement>(null)
+
+  // The button that was pressed is gone by then.
+  useEffect(() => {
+    if (!wasSet) return
+    goalLink.current?.focus()
+    setWasSet(false)
+  }, [wasSet])
 
   const closeRename = () => {
     flushSync(() => setRenaming(false))
     rename.current?.focus()
   }
 
+  const months = monthsOf(idea)
+  const result = aim.event && <ResultName event={aim.event} goal={aim.goal} />
+  const isCounted = !!test && !!sharesOf(idea).now && !isEarly(test)
+  const all = isCounted ? Number(test.reachedCount) / Number(test.arrivalCount) : undefined
+  // One way of writing for every share, since they are there to be compared.
+  const format = shareFormat(...allSharesOf(idea), ...(all === undefined ? [] : [all]))
+  const offersGoal = !goalId && canSet && can('create', 'goal')
+
   return (
-    <div className="flex items-start @max-2xl:flex-col-reverse @max-2xl:gap-3">
-      <div className={cn('shrink-0 @max-2xl:w-full @max-2xl:empty:hidden', besideShares ? 'w-[56%]' : 'w-[26%]')}>
-        {months.length > 0 && <Months months={months} format={format} now={now} />}
+    <div className="mt-5 max-w-lg space-y-4 border-t border-border pt-5 text-sm text-pretty">
+      {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
+      <div key={String(test?.testTime?.seconds)} className="space-y-2.5 empty:hidden">
+        <Sentences idea={idea} result={result} format={format} now={now} />
+        <p className="text-muted-foreground empty:hidden">
+          <Everybody idea={idea} share={all === undefined ? undefined : format(all)} result={result} />
+        </p>
       </div>
-      <div className={cn('min-w-0 flex-1 space-y-2.5 pt-1 pr-4 @max-2xl:pl-0', besideShares && 'pl-10')}>
-        {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
-        <div key={String(test?.testTime?.seconds)} className="max-w-prose space-y-2.5 empty:hidden">
-          <Sentences idea={idea} result={result} format={format} now={now} />
-        </div>
+      {months.length > 0 && <Months months={months} format={format} now={now} />}
+      {!isUntested && (
         <Can action="update" resource="idea">
-          <TestAgain idea={idea} run={run} wasEarly={wasEarly} nightly={nightly} now={now} />
+          <TestAgain idea={idea} run={run} nightly={nightly} now={now} />
         </Can>
-        {event && (
-          <div className="flex flex-wrap gap-x-4 print:hidden">
+      )}
+      {!isUntested && missesNights([idea], nightly, now) && (
+        <p className="text-muted-foreground">
+          <MissedNights />
+        </p>
+      )}
+      {event && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <span className="text-muted-foreground wrap-anywhere empty:hidden">
+            <RawEvent idea={idea} goal={goal} />
+          </span>
+          <div className="contents print:hidden">
             <IdeaLinks event={event} idea={idea} />
           </div>
-        )}
-        {renaming ? (
-          <Rename idea={idea} onClose={closeRename} />
-        ) : (
-          <div className="-ml-2.5 flex items-center gap-1 empty:hidden print:hidden">
+        </div>
+      )}
+      {renaming ? (
+        <Rename idea={idea} onClose={closeRename} />
+      ) : (
+        <div className="space-y-2.5 empty:hidden print:hidden">
+          <div className="flex flex-wrap items-center gap-1 empty:hidden">
+            {goalId && <IsGoal ref={goalLink} goalId={goalId} />}
+            {offersGoal && (
+              <SetAsGoal
+                idea={idea}
+                replacing={replacing}
+                onReplace={() => setReplacing(was => !was)}
+                onSet={() => setWasSet(true)}
+              />
+            )}
             <Can action="update" resource="idea">
               <Button ref={rename} variant="ghost" size="sm" className={QUIET} onClick={() => setRenaming(true)}>
                 <Trans>Rename</Trans>
@@ -302,8 +383,11 @@ export const OpenedIdea = ({
               <Delete idea={idea} onDeleted={onDeleted} />
             </Can>
           </div>
-        )}
-      </div>
+          {offersGoal && replacing && goalCount >= MAX_GOALS && (
+            <ReplaceGoal idea={idea} onSet={() => setWasSet(true)} />
+          )}
+        </div>
+      )}
     </div>
   )
 }
