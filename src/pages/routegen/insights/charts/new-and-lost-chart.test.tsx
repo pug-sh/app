@@ -116,6 +116,13 @@ describe('the bars of new and lost', () => {
     }
   })
 
+  it('are all in full once every week is over', () => {
+    const colorsOf = (container: HTMLElement) => groupsOf(container).map(group => group.map(({ fill }) => fill))
+    const full = colorsOf(draw()).map(([first]) => first)
+    const over = draw(weeks([5, 1, 20, 4], [3, 1, 18, 6]))
+    expect(colorsOf(over)).toEqual(full.map(fill => [fill, fill]))
+  })
+
   it('have four colours', () => {
     const fills = groupsOf(draw()).map(([{ fill }]) => fill)
     expect(new Set(fills).size).toBe(4)

@@ -3808,6 +3808,10 @@ msgstr "Крупное число (KPI)"
 msgid "Billed usage"
 msgstr "Оплачиваемое использование"
 
+#: src/pages/routegen/settings/billing/usage-helpers.ts
+msgid "Billing period"
+msgstr "Расчётный период"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Billing period ended {date}"
 msgstr "Расчётный период закончился {date}"
@@ -5329,6 +5333,7 @@ msgid "Date"
 msgstr "Дата"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "Day"
 msgstr "День"
 
@@ -7003,6 +7008,7 @@ msgstr "Дошли до шага {from}"
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/routegen/settings/billing/usage.tsx
 #: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "granularity"
@@ -8371,6 +8377,7 @@ msgid "Mondays"
 msgstr "Понедельники"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "Month"
 msgstr "Месяц"
 
@@ -10204,6 +10211,10 @@ msgstr "процентиль"
 #: src/pages/routegen/insights/constants.ts
 msgid "Percentile"
 msgstr "Процентиль"
+
+#: src/pages/routegen/settings/billing/usage-helpers.ts
+msgid "Period"
+msgstr "Период"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
@@ -14269,6 +14280,7 @@ msgstr "всего"
 
 #: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/settings/billing/billed-usage.tsx
+#: src/pages/routegen/settings/billing/usage-chart.tsx
 msgid "Total"
 msgstr "Итого"
 

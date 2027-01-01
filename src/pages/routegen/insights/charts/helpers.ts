@@ -247,7 +247,7 @@ const asTickerLabel = (label: string) => {
 
 // A range already names its own months, so letting the ticker hoist the first one into the month
 // column leaves "Jun  21 – Jun 27" split across two columns. One token keeps it in a single column.
-const asWholeTickerLabel = (label: string) => label.replaceAll(' ', '\u00a0')
+export const asWholeTickerLabel = (label: string) => label.replaceAll(' ', '\u00a0')
 
 export const dayAndTime = (day: string, time: string) => t`${day}, ${time}`
 

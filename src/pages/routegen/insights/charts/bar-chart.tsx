@@ -6,13 +6,14 @@ import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { bucketShares, type Goal, SHARE_FORMAT } from '../analysis'
+import type { OpenEnd } from '../still-counting'
 import type { Trends } from '../trend'
 import type { ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { quietWidth, shareDomain, useChartMargin, useVendoredChartPrep } from './common'
-import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
+import { type ChartHover, quietWidth, shareDomain, useChartMargin, useVendoredChartPrep } from './common'
+import { ChartTooltip, type DateLabelFormatters, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
 import { SeriesBar } from './series-bar'
@@ -40,6 +41,9 @@ export const BarChart = memo(function BarChart({
   valueFormat: pointFormat,
   goals = [],
   trends,
+  end,
+  hover,
+  dateLabels,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -55,22 +59,28 @@ export const BarChart = memo(function BarChart({
   valueFormat?: ValueFormat
   goals?: readonly Goal[]
   trends?: Trends
+  // The buckets that can still rise, whose bars are paler.
+  end?: OpenEnd
+  hover?: ChartHover
+  // In place of what the granularity calls a bucket.
+  dateLabels?: Partial<DateLabelFormatters>
   className?: string
 }) {
   const shares = stacked && percentStack
   const data = useMemo(() => (shares ? bucketShares(points) : points), [shares, points])
   const valueFormat = shares ? SHARE_FORMAT : pointFormat
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys, open } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
     // A percent stack's axis goes by its bars alone, whatever its goals.
-    { valueFormat, goals: shares ? [] : goals, trends },
+    { valueFormat, goals: shares ? [] : goals, trends, end, hover },
   )
+  const labels = useMemo(() => ({ ...dateLabelFormatters, ...dateLabels }), [dateLabelFormatters, dateLabels])
   const style = useAtomValue(themeStyleAtom)
-  const notes = useChartNotes(chartData, dateLabelFormatters, true)
+  const notes = useChartNotes(chartData, labels, true)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     bars: true,
     goals: hasGoalKeys,
@@ -83,7 +93,7 @@ export const BarChart = memo(function BarChart({
 
   // aspectRatio="auto" so height comes from className, matching the other charts.
   return (
-    <DateLabelProvider value={dateLabelFormatters}>
+    <DateLabelProvider value={labels}>
       <ChartNotesProvider value={notes}>
         <ComposedChart
           aspectRatio="auto"
@@ -100,7 +110,13 @@ export const BarChart = memo(function BarChart({
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {seriesNames.map((_, si) => (
-            <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
+            <SeriesBar
+              key={si}
+              dataKey={`series${si}`}
+              fill={seriesColors[si]?.line}
+              openFrom={open?.from}
+              radius={stacked ? 0 : 3}
+            />
           ))}
           {trends?.some(Boolean) ? (
             <TrendLines
@@ -114,7 +130,8 @@ export const BarChart = memo(function BarChart({
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
           <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
-          <ChartTooltip rows={tooltipRows} showCrosshair={false} />
+          {/* Upstream puts a dot at its series' own number, which in a stack isn't where its piece of the bar ends. */}
+          <ChartTooltip rows={tooltipRows} showCrosshair={false} showDots={!stacked} />
         </ComposedChart>
       </ChartNotesProvider>
     </DateLabelProvider>

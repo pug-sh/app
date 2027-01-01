@@ -25,6 +25,7 @@ Dodo Payments is the provider. The dashboard sees it only as URLs the server min
 - **Nothing is enforced.** No event is rejected past the allowance, so every surface that says it was passed also says nothing is being dropped, or it reads as an outage.
 - **`past_due` keeps the plan.** Say that the payment failed and that nothing about the plan has changed, in the negative tone, never the caution amber.
 - Tier k is always the provider's `tk` meter, the line to check an invoice against, so a row left out never renumbers the rest (`tierRows`).
+- **Earlier periods on the usage page are worked out from the running one**, a month at a time from its billing day (`usage-buckets.ts`). After a late payment, or before the subscription, the real invoices can have other dates, which only the server knows. So don't put money or the allowance on them.
 
 ## Checkout
 
