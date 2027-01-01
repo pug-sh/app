@@ -136,9 +136,9 @@ describe('New and lost', () => {
     expect(validator.validate(QueryRequestSchema, lastRequest()).kind).toBe('valid')
     expect(button('time Last 3 months')).toBeTruthy()
     expect(button('granularity Week')).toBeTruthy()
-    // The Sunday before September 24.
+    // The Monday before September 24.
     expect([tsToDate(lastRequest().timeRange?.from), lastRequest().granularity]).toEqual([
-      new Date('2026-09-20T00:00:00Z'),
+      new Date('2026-09-21T00:00:00Z'),
       WEEK,
     ])
     expect(await screen.findByText('+260')).toBeTruthy()

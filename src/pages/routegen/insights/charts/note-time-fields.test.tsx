@@ -119,9 +119,14 @@ describe("the project's clock", () => {
     await isOn(/December 4th/)
     key('ArrowDown')
     await isOn(/December 11th/)
+    // To both ends of its week, which starts on Monday as the chart's do.
+    key('End')
+    await isOn(/Sunday, December 13th/)
+    key('Home')
+    await isOn(/Monday, December 7th/)
 
     fireEvent.click(document.activeElement as Element)
-    expect(left().start).toBe('2026-12-11T03:30Z')
+    expect(left().start).toBe('2026-12-07T03:30Z')
   })
 
   it('keeps the focus on its day as the form is drawn anew', async () => {

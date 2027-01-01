@@ -165,13 +165,13 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     })
   })
 
-  // Los Angeles falls back inside its own Sunday-anchored bucket for the week of Nov 2 2025, so
-  // 144 elapsed hours land at 23:00 on the 7th and the week read as ending a day early.
+  // Cairo falls back on the Thursday of its week of Oct 27 2025, so 144 elapsed hours land at 23:00
+  // on the Saturday and the week read as ending a day early.
   it('ends the week six calendar days on when the reporting zone falls back', () => {
     inZone('UTC', () => {
-      const sunday = new Date('2025-11-02T07:00:00Z')
-      const label = formatTooltipDate(sunday, Granularity.WEEK, 'America/Los_Angeles')
-      expect(label.replaceAll('\u00a0', ' ')).toBe('Nov 2, 2025 - Nov 8, 2025')
+      const monday = new Date('2025-10-26T21:00:00Z')
+      const label = formatTooltipDate(monday, Granularity.WEEK, 'Africa/Cairo')
+      expect(label.replaceAll('\u00a0', ' ')).toBe('Oct 27, 2025 - Nov 2, 2025')
     })
   })
 

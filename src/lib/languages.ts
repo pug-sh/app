@@ -57,8 +57,12 @@ const CALENDAR_FORMATTERS = {
   formatCaption: (month: Date) => capitalized(formatLocal(month, { month: 'long', year: 'numeric' })),
 }
 
-/** What a calendar takes to be in the app's language. */
-export const calendarWords = () => ({ locale: current?.calendar, formatters: CALENDAR_FORMATTERS })
+/** What a calendar takes to be in the app's language. Its weeks start on Monday in all of them, as the charts' do. */
+export const calendarWords = () => ({
+  locale: current?.calendar,
+  formatters: CALENDAR_FORMATTERS,
+  weekStartsOn: 1 as const,
+})
 
 // As long as index.html gives a file that stalls.
 const WAIT_MS = 10_000

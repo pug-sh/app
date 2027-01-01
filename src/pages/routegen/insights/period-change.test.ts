@@ -42,13 +42,14 @@ const ratio = (): TrendsDraw => {
   }
 }
 
-// `total` is the server's own number for the whole of it.
-type Window = { from: string; to: string; rows: number[][]; total?: number }
+// `total` is the server's own number for the whole of it, and `first` the start of its first bucket where that isn't
+// the app's.
+type Window = { from: string; to: string; rows: number[][]; total?: number; first?: string }
 
 // Each row's values from the bucket on that the window starts in. The answer has no point for one without a value.
-const seriesOf = ({ from, rows, total }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
+const seriesOf = ({ from, rows, total, first }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
   rows.map((values, eventIndex) => {
-    let time = floorToZoneBucket(new Date(from), granularity, timeZone)
+    let time = first ? new Date(first) : floorToZoneBucket(new Date(from), granularity, timeZone)
     const points = values.flatMap(value => {
       const point = create(DataPointSchema, { time: timestampFromDate(time), value })
       time = nextZoneBucket(time, granularity, timeZone) ?? time
@@ -134,8 +135,8 @@ it('has no word for hours, weeks and months', () => {
   ).toEqual({ percent: expect.closeTo(-30, 0) })
   expect(
     changeOf(
-      steady('2026-08-30T00:00:00Z', '2026-12-20T00:00:00Z', 16, 70),
-      steady('2026-05-10T00:00:00Z', '2026-08-30T00:00:00Z', 16, 100),
+      steady('2026-08-31T00:00:00Z', '2026-12-21T00:00:00Z', 16, 70),
+      steady('2026-05-11T00:00:00Z', '2026-08-31T00:00:00Z', 16, 100),
       { granularity: WEEK },
     ),
   ).toEqual({ percent: expect.closeTo(-30, 0) })
@@ -146,6 +147,23 @@ it('has no word for hours, weeks and months', () => {
       { granularity: MONTH },
     ),
   ).toEqual({ percent: expect.closeTo(-30, 0) })
+})
+
+// Each period ends with a week that isn't whole: from Sunday, December 27, until now, and Sunday, November 29, alone.
+it('compares whole weeks alone, also of a server that still starts them on Sunday', () => {
+  const now = {
+    from: '2026-11-30T00:00:00Z',
+    first: '2026-11-29T00:00:00Z',
+    to: NOW,
+    rows: [[600, 700, 700, 700, 350]],
+  }
+  const before = {
+    from: '2026-11-02T00:00:00Z',
+    first: '2026-11-01T00:00:00Z',
+    to: now.from,
+    rows: [[600, 700, 700, 700, 100]],
+  }
+  expect(changeOf(now, before, { granularity: WEEK })).toEqual({ percent: 0 })
 })
 
 it("goes by an average day's people, and by the sum of anything that adds up", () => {

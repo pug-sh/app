@@ -119,10 +119,10 @@ const midnightOf = (timeZone: string, year: number, month: number, day: number) 
   civilToInstant({ year, month, day, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 
 // Floor `instant` to the start of its bucket at `granularity`, computed in `timeZone`,
-// matching the server's ClickHouse bucket functions (week = Sunday start, per
-// toStartOfWeek default mode 0). HOUR also aligns in-zone, which matters for
-// fractional-offset zones (e.g. IST's :30 boundary). A bad zone throws in Intl:
-// return the instant unchanged (the server falls back to UTC).
+// matching the server's ClickHouse bucket functions (a week starts on Monday, per
+// toMonday). HOUR also aligns in-zone, which matters for fractional-offset zones
+// (e.g. IST's :30 boundary). A bad zone throws in Intl: return the instant
+// unchanged (the server falls back to UTC).
 export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZone: string): Date => {
   try {
     const p = zonedParts(timeZone, instant)
@@ -132,10 +132,9 @@ export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZ
     }
     if (granularity === Granularity.MONTH) return midnightOf(timeZone, p.year, p.month, 1)
     if (granularity === Granularity.WEEK) {
-      // Day-of-week is calendar-based; derive it from the civil date, then step back to Sunday.
-      const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()
-      const sun = new Date(Date.UTC(p.year, p.month - 1, p.day - dow))
-      return midnightOf(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate())
+      // Day-of-week is calendar-based; derive it from the civil date, then step back to Monday.
+      const sinceMonday = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7
+      return midnightOf(timeZone, p.year, p.month, p.day - sinceMonday)
     }
     if (granularity === Granularity.DAY) return midnightOf(timeZone, p.year, p.month, p.day)
     // MINUTE / UNSPECIFIED / anything else: don't second-guess the boundary.

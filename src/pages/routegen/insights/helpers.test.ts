@@ -295,12 +295,12 @@ describe('buildChartData', () => {
       expect(data.map(d => d.values[0])).toEqual([0, 0, 3, 0])
     })
 
-    it('steps weeks from Sunday and months from the 1st', () => {
-      const weeks = buildChartData([seriesAt('page_view', [[day(15), 7]])], Granularity.WEEK, 'UTC', {
+    it('steps weeks from Monday and months from the 1st', () => {
+      const weeks = buildChartData([seriesAt('page_view', [[day(16), 7]])], Granularity.WEEK, 'UTC', {
         from: new Date(Date.UTC(2026, 2, 4, 12)),
         to: new Date(Date.UTC(2026, 2, 24, 12)),
       })
-      expect(times(weeks)).toEqual([1, 8, 15, 22].map(d => day(d).getTime()))
+      expect(times(weeks)).toEqual([2, 9, 16, 23].map(d => day(d).getTime()))
       expect(weeks.map(d => d.values[0])).toEqual([0, 0, 7, 0])
 
       const firstOf = (month: number) => new Date(Date.UTC(2026, month, 1))
@@ -310,6 +310,16 @@ describe('buildChartData', () => {
       })
       expect(times(months)).toEqual([0, 1, 2, 3].map(m => firstOf(m).getTime()))
       expect(months.map(d => d.values[0])).toEqual([0, 9, 0, 0])
+    })
+
+    it('steps the weeks of a server that still starts them on Sunday from its own first one', () => {
+      const pts: [Date, number][] = [
+        [day(8), 4],
+        [day(22), 6],
+      ]
+      const data = buildChartData([seriesAt('page_view', pts)], Granularity.WEEK, 'UTC', { from: day(9), to: day(28) })
+      expect(times(data)).toEqual([8, 15, 22].map(d => day(d).getTime()))
+      expect(data.map(d => d.values[0])).toEqual([4, 0, 6])
     })
   })
 

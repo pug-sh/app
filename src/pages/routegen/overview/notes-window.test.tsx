@@ -101,8 +101,8 @@ describe("the Overview's notes", () => {
     open()
 
     await waitFor(() => expect(list).toHaveBeenCalled())
-    // July 1 is a Wednesday; its week starts on Sunday, June 28.
-    expect(listedFrom()).toEqual(new Date('2026-06-28T00:00:00Z'))
+    // July 1 is a Wednesday; its week starts on Monday, June 29.
+    expect(listedFrom()).toEqual(new Date('2026-06-29T00:00:00Z'))
   })
 
   // With "Default range" picked, product tiles keep windows of their own: 90 days for the trends, 30 for the

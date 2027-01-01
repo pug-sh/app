@@ -315,14 +315,14 @@ describe('TrafficChartTile footer', () => {
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 1 month earlier'))
   })
 
-  // Jul 19 2026 is a Sunday; a month back is a Friday and a year back a Saturday.
+  // Jul 20 2026 is a Monday; a month back is a Saturday and a year back a Sunday.
   it.each([
-    ['1m', '4 weeks', Date.UTC(2026, 5, 21)],
-    ['1y', '52 weeks', Date.UTC(2025, 6, 20)],
-  ] as const)('goes back whole weeks for %s on weekly buckets', async (offset, text, sunday) => {
+    ['1m', '4 weeks', Date.UTC(2026, 5, 22)],
+    ['1y', '52 weeks', Date.UTC(2025, 6, 21)],
+  ] as const)('goes back whole weeks for %s on weekly buckets', async (offset, text, monday) => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     render(tile(offset, Granularity.WEEK))
-    await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
+    await waitFor(() => expect(starts()).toContainEqual(new Date(monday)))
     await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
   })
 })
