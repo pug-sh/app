@@ -34,9 +34,9 @@ vi.mock('@/api/rpc', async () => {
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const Members = (await import('./index.page')).default
 
-const page = () => {
-  const store = createStore()
-  store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Acme', role: OrgRole.ADMIN }))
+const acme = (id: string) => create(OrgSchema, { id, displayName: 'Acme', role: OrgRole.ADMIN })
+const page = (store = createStore()) => {
+  store.set(activeOrgAtom, acme('org-a'))
   return (
     <Provider store={store}>
       <Members />
@@ -121,6 +121,17 @@ describe('the list', () => {
       await wait(1499)
       expect(saved()).toBeTruthy()
       await wait(1)
+      expect(saved()).toBeNull()
+    })
+
+    it('marks nobody in the list that is loaded next', async () => {
+      const store = createStore()
+      await act(async () => void render(page(store)))
+      await pickRole('Admin')
+      expect(saved()).toBeTruthy()
+      await act(async () => store.set(activeOrgAtom, acme('org-b')))
+      expect(listMembers).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole('combobox')).toBeTruthy()
       expect(saved()).toBeNull()
     })
 

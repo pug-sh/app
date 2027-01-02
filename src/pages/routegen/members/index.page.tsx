@@ -102,6 +102,8 @@ const Members = () => {
   const fetchData = useCallback(async () => {
     if (!org) return
     setMembers(null)
+    // Somebody can be in the next list too.
+    setRoleStatus({})
     setError(null)
     // Invitations are admin-only (invitation:read). A plain member would get
     // PermissionDenied, so skip the call entirely instead of toasting an error.
