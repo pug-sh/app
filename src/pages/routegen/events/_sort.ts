@@ -59,6 +59,7 @@ export const EVENT_SORT_PROPERTIES: Readonly<Record<string, 'location' | 'platfo
   $pageTitle: 'added',
   $bot: 'added',
   $bot_reason: 'added',
+  $passive: 'added',
 }
 
 // The fields whose values run long, which the server sorts by only over at most 361 hours: over all time a sort

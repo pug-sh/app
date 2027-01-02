@@ -7,11 +7,13 @@ import type { CardHero } from '@/components/event-cards/heroes'
 import { EventPeek } from '@/components/event-cards/peek'
 import { propertiesCard } from '@/components/event-cards/sections'
 import { InlineEventProps } from '@/components/inline-event-props'
+import { PassiveWord } from '@/components/passive-word'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDuration, replayClock } from '@/lib/duration'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { withoutPassiveMark } from '@/lib/passive-events'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
@@ -107,17 +109,19 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
   )
 }
 
-// A point on the rail between chapters: an install, the first open, a notification tapped to come in, or a session
-// that ends with the app away.
+// A point on the rail between chapters: an install, the first open, a notification tapped to come in, a passive event
+// with no page open, or a session that ends with the app away.
 const MarkerRow = ({
   at,
   kind,
   hero,
+  passive,
   children,
 }: {
   at: number
   kind: string
   hero?: CardHero
+  passive?: boolean
   children?: ReactNode
 }) => {
   const accent = getSeriesColor(kind).dot
@@ -131,6 +135,7 @@ const MarkerRow = ({
           <Lead>{hero ? <Drawing hero={hero} accent={accent} /> : <KindBadge kind={kind} />}</Lead>
           <Meta>
             <Clock at={at} />
+            {passive && <PassiveWord />}
           </Meta>
         </div>
         {children}
@@ -232,6 +237,11 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
           <Trans>Opened in a new tab</Trans>
         </p>
       )}
+      {event.passive && (
+        <p className="mt-1">
+          <PassiveWord />
+        </p>
+      )}
       {hero && (
         <div className="mt-2.5">
           <Drawing hero={hero} accent={accent} />
@@ -243,7 +253,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
         </div>
       )}
       <span className="absolute right-1.5 bottom-1.5 print:hidden">
-        <EventPeek event={event} />
+        <EventPeek event={withoutPassiveMark(event)} />
       </span>
     </div>
   )
@@ -365,7 +375,7 @@ export const JourneyView = ({ rows }: { rows: Row[] }) => {
             case 'site':
               return <SiteRow key={row.key} host={row.host} />
             case 'marker':
-              return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} />
+              return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} passive={row.event.passive} />
             case 'away':
               return <AwayRow key={row.key} row={row} />
           }

@@ -8,9 +8,11 @@ import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
+import { PassiveWord } from '@/components/passive-word'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { withoutPassiveMark } from '@/lib/passive-events'
 import { structToEntries } from '@/lib/struct'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
@@ -35,7 +37,8 @@ const TimelineEventItem = ({
   rail?: boolean
 }) => {
   const [expanded, setExpanded] = useState(false)
-  const autoProps = structToEntries(event.autoProperties)
+  const listed = withoutPassiveMark(event)
+  const autoProps = structToEntries(listed.autoProperties)
   const customProps = structToEntries(event.customProperties)
   const inlineResult = resolveInlineProps(event.kind, event.customProperties, event.autoProperties)
   const hasMore = autoProps.length > 0 || customProps.length > 3
@@ -77,6 +80,7 @@ const TimelineEventItem = ({
                 <HoverSwap primary={timeLabel.primary} secondary={timeLabel.secondary} />
               </span>
             )}
+            {event.passive && <PassiveWord />}
             {aside}
           </div>
           <div className="min-w-0 flex-1">
@@ -84,7 +88,7 @@ const TimelineEventItem = ({
           </div>
           <span className="ml-auto flex shrink-0 items-center gap-1 print:hidden">
             {/* A card's "+N more" opens the row, which lists everything. */}
-            <EventPeek event={event} onExpand={() => setExpanded(true)} />
+            <EventPeek event={listed} onExpand={() => setExpanded(true)} />
             {hasMore &&
               (expanded ? (
                 <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
@@ -96,7 +100,11 @@ const TimelineEventItem = ({
 
         {expanded && (
           <div className="mt-2">
-            <EventDetails event={event} actions={<EventActions event={event} range={range} place={place} />} />
+            <EventDetails
+              event={event}
+              listed={listed}
+              actions={<EventActions event={event} range={range} place={place} />}
+            />
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { type Chapter, type Row, storyOf } from './story'
-import { ev, feed } from './test-events'
+import { ev, feed, passive } from './test-events'
 
 const view = (s: number, url: string, more: JsonObject = {}) => ev(s, 'page_view', { $url: url, ...more })
 const on = (s: number, kind: string, url: string, custom: JsonObject = {}) => ev(s, kind, { $url: url }, custom)
@@ -537,5 +537,117 @@ describe('the events behind headers', () => {
     const open = ev(0, 'app_open', { $platform: 'android' })
     const rows = storyOf(feed(open, ev(1, 'screen_view', { $platform: 'android', $url: 'Home' })))
     expect(rows[0]).toMatchObject({ type: 'marker', event: open })
+  })
+})
+
+// Such an event says nothing of where they are, so it is shown where it came in and moves nothing.
+describe('a passive event', () => {
+  const HOME = 'https://pug.sh/'
+  const PRICING = 'https://pug.sh/pricing'
+  const steps = (row: Row) => (row.type === 'chapter' ? row.chapter : row.type === 'away' ? row : { steps: [] }).steps
+  const kinds = (row: Row) => steps(row).map(({ event }) => event.kind)
+
+  it('is a step of the page they were on, whatever page it names', () => {
+    const rows = storyOf(
+      feed(
+        view(0, HOME),
+        passive(4, 'payment_failed', { $url: PRICING }),
+        on(9, 'click', HOME, { x: 1, y: 1, text: 'Go' }),
+        view(20, PRICING),
+      ),
+    )
+    const [home, pricing] = chaptersOf(rows)
+    expect(rows).toHaveLength(2)
+    expect(kindsOf(home)).toEqual(['payment_failed', 'click'])
+    expect(home).toMatchObject({ duration: 20_000, views: 1 })
+    expect(home.steps[0].at).toBe(4000)
+    expect(pricing).toMatchObject({ back: false, start: 20_000 })
+  })
+
+  it('opens no page by itself, and adds no view to one', () => {
+    const rows = storyOf(
+      feed(view(0, HOME), passive(5, 'page_view', { $url: PRICING }), passive(8, 'page_view', { $url: HOME })),
+    )
+    expect(chaptersOf(rows).map(({ views, duration }) => [views, duration])).toEqual([[1, undefined]])
+  })
+
+  // Its page isn't the next one they were on, or the view before it would be taken for a tab in the background.
+  it('makes no view before it a background tab', () => {
+    const rows = storyOf(
+      feed(
+        view(0, HOME),
+        view(3, PRICING),
+        passive(5, 'invoice_paid', { $url: HOME }),
+        on(8, 'click', PRICING, { x: 1, y: 1, text: 'Go' }),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => [chapter.start, kindsOf(chapter)])).toEqual([
+      [0, []],
+      [3000, ['invoice_paid', 'click']],
+    ])
+  })
+
+  it('leaves the app away', () => {
+    const rows = storyOf(
+      feed(
+        ev(0, 'screen_view', { $url: 'Home' }),
+        ev(10, 'app_close'),
+        passive(40, 'app_open'),
+        passive(50, 'screen_view', { $url: 'Offers' }),
+        ev(70, 'app_open'),
+      ),
+    )
+    expect(rows.map(row => row.type)).toEqual(['chapter', 'away'])
+    expect(rows[1]).toMatchObject({ at: 10_000, duration: 60_000 })
+    expect(kinds(rows[1])).toEqual(['app_open', 'screen_view'])
+  })
+
+  it('ends no page, even one that says the app was left', () => {
+    const rows = storyOf(
+      feed(
+        ev(0, 'screen_view', { $url: 'Home' }),
+        passive(10, 'app_close'),
+        passive(12, 'app_background'),
+        ev(20, 'purchase'),
+      ),
+    )
+    expect(rows.map(row => [row.type, kinds(row)])).toEqual([['chapter', ['app_close', 'app_background', 'purchase']]])
+  })
+
+  it('stands on its own where no page is open, and never before the start', () => {
+    const rows = storyOf(
+      feed(
+        passive(-2, 'app_update', { $appName: 'Pug Market' }),
+        ev(0, 'app_open', { $appName: 'Pug Market' }),
+        ev(1, 'screen_view', { $url: 'Home' }),
+      ),
+    )
+    expect(rows.map(row => [row.type, row.type === 'marker' && [row.kind, row.at, row.event.passive]])).toEqual([
+      ['marker', ['app_update', 0, true]],
+      ['marker', ['app_open', 0, false]],
+      ['chapter', false],
+    ])
+    expect(chaptersOf(rows)[0].start).toBe(1000)
+  })
+
+  it('says nothing of how the visit arrived', () => {
+    const rows = storyOf(
+      feed(passive(-1, 'invoice_paid', { $channel: 'Email' }), view(0, HOME, { $channel: 'Organic Search' })),
+    )
+    expect(chaptersOf(rows)[0].wayIn).toEqual({ channel: 'Organic Search', source: undefined, campaign: undefined })
+  })
+
+  it('is never folded into what they did themselves', () => {
+    const click = { x: 5, y: 5, text: 'Go' }
+    const rows = storyOf(feed(view(0, HOME), ev(1, 'click', {}, click), passive(2, 'click', {}, click)))
+    expect(chaptersOf(rows)[0].steps.map(({ event, count }) => [event.passive, count])).toEqual([
+      [false, 1],
+      [true, 1],
+    ])
+  })
+
+  it('is all there is where nothing else came in', () => {
+    const rows = storyOf(feed(passive(0, 'notification_received'), passive(60, 'notification_received')))
+    expect(rows.map(row => row.type === 'marker' && row.at)).toEqual([0, 60_000])
   })
 })

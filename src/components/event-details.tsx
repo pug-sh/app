@@ -11,12 +11,21 @@ import { structToEntries } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 import { partitionEventProps } from '@/lib/well-known-events'
 
-// `actions` stand beside the raw data's buttons: links to what goes on with the event.
-export const EventDetails = ({ event, actions }: { event: ActivityEvent; actions?: ReactNode }) => {
+// `actions` stand beside the raw data's buttons: links to what goes on with the event. `listed` is the event without what
+// its row says already, which the raw data still has.
+export const EventDetails = ({
+  event,
+  listed = event,
+  actions,
+}: {
+  event: ActivityEvent
+  listed?: ActivityEvent
+  actions?: ReactNode
+}) => {
   const [jsonMode, setJsonMode] = useState(false)
   const { copied, copy } = useCopyToClipboard()
   const d = tsToDate(event.occurTime)
-  const autoProps = structToEntries(event.autoProperties)
+  const autoProps = structToEntries(listed.autoProperties)
   const { schemaProps, extraProps } = partitionEventProps(event.kind, event.customProperties)
 
   const json = JSON.stringify(

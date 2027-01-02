@@ -44,6 +44,15 @@ it('answers only the first question with what was asked at boot', async () => {
   expect(getEventExplorer).toHaveBeenCalledTimes(2)
 })
 
+// A push or a renewal would put somebody on the map who isn't there. The server leaves them out, so that they don't use
+// up the events one answer holds.
+it('asks for active events only, at boot and after', async () => {
+  const store = restoring()
+  store.set(prefetchLiveEventsAtom, 'p1')
+  await store.set(fetchLiveEventsAtom, { ...question, windowMs: 60_000 })
+  expect(getEventExplorer.mock.calls.map(([asked]) => asked.excludePassive)).toEqual([true, true])
+})
+
 it.each([
   ['another project', { ...question, projectId: 'p2' }],
   ['another window', { ...question, windowMs: 60_000 }],
