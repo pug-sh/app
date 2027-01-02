@@ -89,6 +89,8 @@ const NameRow = ({
                   value={match?.name ?? ''}
                   loaded
                   schemaError={null}
+                  // Another project's saved event can't be kept, so here it may be one that is still to come.
+                  offersUnseen={isSaved}
                   onSelect={event => pick(event, PropertySource.UNSPECIFIED)}
                 />
               ) : (

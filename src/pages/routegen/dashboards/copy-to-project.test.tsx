@@ -220,6 +220,26 @@ it('asks for a saved event by its name, with the one of that name there', async 
   expect(rpc.upsert.mock.calls[0]?.[0].tiles[0].content.value.spec.events[0].event.kind).toBe('@e5l0a1b2c3d4e5f6g7h8')
 })
 
+it('asks for a saved event in a project that has sent nothing too, and takes a name that is still to come', async () => {
+  getFilterSchema.mockResolvedValue(sending())
+  savedEventsRPC.list.mockImplementation(async (_, { headers }) =>
+    create(ListResponseSchema, { savedEvents: headers['x-project-id'] === 'p1' ? [SIGNED_UP] : [] }),
+  )
+  rpc.list.mockImplementation(async (_, { headers }) => ({
+    dashboards: headers['x-project-id'] === 'p1' ? [countingSaved()] : [],
+  }))
+  await open()
+  await pick('Shop')
+  const panel = within(await screen.findByRole('form', { name: 'Copy to project' }))
+  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Signed up event Pick an event' })))
+  fireEvent.change(await screen.findByPlaceholderText('Search or type a name...'), { target: { value: 'joined' } })
+  await act(async () => fireEvent.click(screen.getByRole('option', { name: /^joined/ })))
+  expect(panel.getByRole('button', { name: 'Signed up event joined' })).toBeTruthy()
+
+  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Create dashboard' })))
+  expect(rpc.upsert.mock.calls[0]?.[0].tiles[0].content.value.spec.events[0].event.kind).toBe('joined')
+})
+
 // Somebody can paste it, or open the file, in a project where the ids mean nothing.
 it.each([
   ['is copied', 'Copy'],
@@ -276,6 +296,21 @@ it('leaves somebody who opened another project meanwhile where they are', async 
   await act(async () => answer(sending('signup')))
   expect(toasts.error.mock.calls[0]?.[0]).toBe('Failed to copy to Shop')
   expect(history.at(-1)).toBe('/p/p3/events')
+})
+
+it('opens the project of the first of two copies, and says that the other one failed', async () => {
+  const { history } = await open()
+  // Both are ready at once, before the page has changed.
+  let answer = (_: unknown) => {}
+  getFilterSchema.mockReturnValue(new Promise(resolve => (answer = resolve)))
+  await pick('Shop')
+  fireEvent.click(await screen.findByRole('button', { name: 'Dashboard menu' }))
+  await screen.findByRole('menu')
+  await pick('Blog')
+  await act(async () => answer(sending('signup')))
+  expect(await screen.findByRole('form', { name: 'Copy to project' })).toBeTruthy()
+  expect(history.at(-1)).toBe('/p/p2/dashboards')
+  expect(toasts.error.mock.calls.map(([text]) => text)).toEqual(['Failed to copy to Blog'])
 })
 
 // The words for this reason advise a shorter time range, which a lookup doesn't have.
