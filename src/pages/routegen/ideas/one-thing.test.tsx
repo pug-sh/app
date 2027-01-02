@@ -226,7 +226,7 @@ describe('the two crowds', () => {
   it('are a hundred people each, with those who come back in colour', async () => {
     await see(wish(Verdict.HOLDS_UP))
     expect(crowds()).toEqual([33, 21])
-    const others = [...document.querySelectorAll('svg path:not([fill])')]
+    const others = [...(large().parentElement?.querySelectorAll('svg path:not([fill])') ?? [])]
     expect(others.map(path => path.getAttribute('d')?.match(/M/g)?.length)).toEqual([67, 79])
   })
 
