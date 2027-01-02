@@ -86,7 +86,8 @@ const did = (...happened: [kind: string, at: number, autoProperties?: Record<str
         .filter(([kind]) => !wanted || wanted.some(each => each.kind === kind))
         .map(([kind, at, autoProperties]) => {
           const occurTime = timestampFromMs(start + at)
-          return create(ActivityEventSchema, { eventId: `${kind} ${at}`, kind, occurTime, autoProperties })
+          const passive = autoProperties?.$passive === 'true'
+          return create(ActivityEventSchema, { eventId: `${kind} ${at}`, kind, occurTime, autoProperties, passive })
         }),
     }),
   )
@@ -228,7 +229,8 @@ describe('what a row says of a visit', () => {
 
   it('is who it was, where they were and how they came', async () => {
     rpc.get.mockResolvedValue(create(GetResponseSchema, { profile: visitor }))
-    did(['page_view', 0, made])
+    // A server sent the first one, and they weren't where it is.
+    did(['plan_renewed', -500, { $passive: 'true', $city: 'Dublin' }], ['page_view', 0, made])
     const { container } = await open()
     expect(linkTo('Ana Souza')).toBe('/p/p1/profiles/ana%40example.com')
     for (const text of ['ana@example.com', 'Pune', 'Chrome · Android']) expect(screen.getByText(text)).toBeTruthy()

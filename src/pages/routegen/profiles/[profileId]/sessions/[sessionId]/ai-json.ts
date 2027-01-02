@@ -3,6 +3,7 @@ import type { JsonObject, JsonValue } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { type CardHero, isAddress } from '@/components/event-cards/heroes'
 import { replayClock } from '@/lib/duration'
+import { activeOf, datedOf, withoutPassiveMark } from '@/lib/passive-events'
 import type { Step } from './fold'
 import { SESSION_EVENT_CAP } from './load'
 import type { Chapter, Row, WayIn } from './story'
@@ -26,6 +27,12 @@ const englishDuration = (ms: number) => {
   if (m < 60) return `${m}m ${s % 60}s`
   return `${Math.floor(m / 60)}h ${m % 60}m`
 }
+
+const PASSIVE = [
+  'An event marked passive came in without the visitor, such as a push notification or a renewed subscription.',
+  'A minus in its "at" says that it came before the visitor did anything.',
+  "The session's times, duration and number of events leave it out, and so does every context: it lists all of its own properties.",
+].join(' ')
 
 const TRUNCATED = `Only its last ${SESSION_EVENT_CAP.toLocaleString('en-US')} events are included; its start is missing.`
 
@@ -97,6 +104,7 @@ type StepEntry = {
   event: string
   count?: number
   new_tab?: true
+  passive?: true
   properties: JsonObject
 }
 
@@ -118,7 +126,7 @@ type StoryEntry =
       steps: StepEntry[]
     }
   | { type: 'away'; at: string; duration?: string; context: JsonObject; steps: StepEntry[] }
-  | { type: 'event'; at: string; event: string; properties: JsonObject }
+  | { type: 'event'; at: string; event: string; passive?: true; properties: JsonObject }
   | { type: 'site'; host: string }
 
 // The auto properties every event of a group holds with the same value. They are compared as JSON text, so `0`,
@@ -151,17 +159,21 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
   const prepare = identifying ? (auto: JsonObject) => auto : leaveOut
   const autos = new Map<ActivityEvent, JsonObject>()
   const autoOf = (event: ActivityEvent) => {
-    const read = autos.get(event) ?? prepare(event.autoProperties ?? {})
+    const read = autos.get(event) ?? prepare(withoutPassiveMark(event).autoProperties ?? {})
     autos.set(event, read)
     return read
   }
 
-  const context = sharedOf(events.map(autoOf))
+  // A passive event comes from somewhere else, often a server that knows no browser and no address. So it lists its own
+  // in full, or the others would each have to.
+  const active = activeOf(events)
+  const context = sharedOf(active.map(autoOf))
 
   // A chapter's or an away entry's: what the events it lists share beyond the session's. One event shares nothing.
   const contextOf = (listed: ActivityEvent[]) => {
-    if (listed.length < 2) return {}
-    const shared = Object.entries(sharedOf(listed.map(autoOf)))
+    const sharing = activeOf(listed)
+    if (sharing.length < 2) return {}
+    const shared = Object.entries(sharedOf(sharing.map(autoOf)))
     return Object.fromEntries(shared.filter(([key]) => !Object.hasOwn(context, key)))
   }
 
@@ -170,8 +182,9 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
   const propertiesOf = (event: ActivityEvent, group: JsonObject) => {
     const sent = event.customProperties ?? {}
     const custom = identifying ? sent : cutQueriesOf(sent)
+    const said = event.passive ? {} : { ...context, ...group }
     const left = Object.entries(autoOf(event)).filter(
-      ([key]) => !Object.hasOwn(custom, key) && !Object.hasOwn(context, key) && !Object.hasOwn(group, key),
+      ([key]) => !Object.hasOwn(custom, key) && !Object.hasOwn(said, key),
     )
     return Object.fromEntries([...Object.entries(custom), ...left])
   }
@@ -184,6 +197,7 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
         event: step.event.kind,
         count: step.count > 1 ? step.count : undefined,
         new_tab: step.newTab || undefined,
+        passive: step.event.passive || undefined,
         properties: propertiesOf(step.event, group),
       }),
     )
@@ -222,25 +236,33 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
         }
       }
       case 'marker':
-        return { type: 'event', at: replayClock(row.at), event: row.kind, properties: propertiesOf(row.event, {}) }
+        return {
+          type: 'event',
+          at: replayClock(row.at),
+          event: row.kind,
+          passive: row.event.passive || undefined,
+          properties: propertiesOf(row.event, {}),
+        }
       case 'site':
         return { type: 'site', host: row.host }
     }
   })
 
-  const oldest = events[events.length - 1]
-  const newest = events[0]
+  const dated = datedOf(events)
+  const start = msOf(dated[dated.length - 1])
+  const end = msOf(dated[0])
+  const hasPassive = active.length < events.length
   return {
-    about: [ABOUT, truncated && TRUNCATED, !identifying && LEFT_OUT].filter(Boolean).join(' '),
+    about: [ABOUT, hasPassive && PASSIVE, truncated && TRUNCATED, !identifying && LEFT_OUT].filter(Boolean).join(' '),
     session: {
       id: sessionId,
       profile: identifying ? profileId : undefined,
-      start: new Date(msOf(oldest)).toISOString(),
-      end: new Date(msOf(newest)).toISOString(),
-      duration: englishDuration(msOf(newest) - msOf(oldest)),
-      events: events.length,
-      first_event: oldest.kind,
-      last_event: newest.kind,
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+      duration: active.length > 0 ? englishDuration(end - start) : undefined,
+      events: active.length,
+      first_event: active.at(-1)?.kind,
+      last_event: active.at(0)?.kind,
       truncated,
       context,
     },

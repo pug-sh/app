@@ -169,8 +169,8 @@ export const storyOf = (events: ActivityEvent[]) => {
     entries.push({
       type: 'marker',
       key: event.eventId,
-      // A passive event can come before the first thing they did.
-      at: Math.max(0, item.ms - start),
+      // Below 0 for a passive event that came before the first thing they did.
+      at: item.ms - start,
       kind: event.kind,
       hero: cardHero(event),
       event,

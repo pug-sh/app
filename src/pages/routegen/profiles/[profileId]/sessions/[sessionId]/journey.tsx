@@ -17,6 +17,7 @@ import { withoutPassiveMark } from '@/lib/passive-events'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
+import { AssistantName } from '../../_assistant'
 import type { Step } from './fold'
 import type { Chapter, Row, WayIn } from './story'
 
@@ -58,7 +59,9 @@ const WayInLines = ({ wayIn: { channel, source, campaign } }: { wayIn: WayIn }) 
   </>
 )
 
-const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) => {
+type Assistant = { name: string }
+
+const ChapterRow = ({ number, chapter, assistant }: { number: number; chapter: Chapter; assistant?: Assistant }) => {
   const [showAll, setShowAll] = useState(false)
   const { from } = chapter
   const duration = chapter.duration !== undefined && formatDuration(chapter.duration)
@@ -81,6 +84,8 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
             )}
             {chapter.hero ? (
               <Drawing hero={chapter.hero} accent={accent} />
+            ) : assistant ? (
+              <AssistantName name={assistant.name} className="pt-0.5 text-sm" />
             ) : (
               <p className="pt-0.5 text-sm text-muted-foreground">
                 <Trans>No page or screen recorded</Trans>
@@ -362,7 +367,7 @@ export const JourneySkeleton = () => (
 
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
-export const JourneyView = ({ rows }: { rows: Row[] }) => {
+export const JourneyView = ({ rows, assistant }: { rows: Row[]; assistant?: Assistant }) => {
   const [batches, setBatches] = useState(1)
   const end = batchesEnd(rows, batches)
   return (
@@ -371,7 +376,7 @@ export const JourneyView = ({ rows }: { rows: Row[] }) => {
         {rows.slice(0, end).map(row => {
           switch (row.type) {
             case 'chapter':
-              return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} />
+              return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} assistant={assistant} />
             case 'site':
               return <SiteRow key={row.key} host={row.host} />
             case 'marker':

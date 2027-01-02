@@ -1,6 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom } from 'jotai'
+import { unwrap } from 'jotai/utils'
 import { Activity, Loader2, RefreshCw } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -38,6 +39,8 @@ import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, formatDay, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../../events/filter-schema.atoms'
+import { AssistantName, isAssistantCall } from '../_assistant'
+import { type Assistants, assistantSessionsFamilyAtom, NO_ASSISTANTS } from '../_data'
 
 // Session Lanes
 
@@ -52,19 +55,29 @@ type SessionLane = {
   platform?: string
   referrer?: string
   bot?: boolean
+  assistant?: { name: string }
+  // All that is loaded of it was an assistant's doing, so the server may have a name for it.
+  onlyCalls: boolean
   labelIdx: number
 }
 
 const LANE_W = 80
 
-/** Assigns each session to a lane (column) so overlapping sessions don't share a column. Greedy first-fit. */
-export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
-  const ranges = new Map<string, { first: number; last: number }>()
+/**
+ * Assigns each session to a lane (column) so overlapping sessions don't share a column. Greedy first-fit. A passive
+ * event counts in no session, so it has no lane and makes none longer.
+ */
+export function computeSessionLanes(events: ActivityEvent[], assistants = NO_ASSISTANTS): SessionLane[] {
+  const ranges = new Map<string, { first: number; last: number; events: ActivityEvent[] }>()
   events.forEach((e, i) => {
-    if (!e.sessionId) return
+    if (!e.sessionId || e.passive) return
     const r = ranges.get(e.sessionId)
-    if (r) r.last = i
-    else ranges.set(e.sessionId, { first: i, last: i })
+    if (r) {
+      r.last = i
+      r.events.push(e)
+    } else {
+      ranges.set(e.sessionId, { first: i, last: i, events: [e] })
+    }
   })
 
   const lanes: SessionLane[] = []
@@ -91,6 +104,8 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
       platform,
       referrer,
       bot: botOf(auto),
+      assistant: assistants.get(sid),
+      onlyCalls: range.events.every(isAssistantCall),
       labelIdx: Math.floor((range.first + range.last) / 2),
     })
   }
@@ -127,22 +142,25 @@ type DayGroupProps = {
   profileId: string
   range: TimeRange | undefined
   now: number
+  assistants: Assistants
 }
 
 // Load more regroups the whole feed into new arrays, so a day compares its events one by one and redraws only when it
-// gained some, when `now` moves on the page's clock, or for other dates, which an open event's links are over.
+// gained some, when `now` moves on the page's clock, when the server names the assistants, or for other dates, which an
+// open event's links are over.
 const sameDay = (prev: DayGroupProps, next: DayGroupProps) =>
   prev.label === next.label &&
   prev.profileId === next.profileId &&
   prev.range === next.range &&
   prev.now === next.now &&
+  prev.assistants === next.assistants &&
   prev.events.length === next.events.length &&
   prev.events.every((event, i) => event === next.events[i])
 
-const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }: DayGroupProps) {
+const DayGroup = memo(function DayGroup({ label, events, profileId, range, now, assistants }: DayGroupProps) {
   // Its events' badges read the palette App swaps on a theme change, which no prop carries.
   useAtomValue(themeRevisionAtom)
-  const lanes = computeSessionLanes(events)
+  const lanes = computeSessionLanes(events, assistants)
   const maxCol = lanes.length > 0 ? Math.max(...lanes.map(l => l.column)) + 1 : 0
   const isToday = label === t`Today`
 
@@ -181,10 +199,11 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }
                 {activeLanes.map(lane => {
                   const isFirst = i === lane.firstIdx
                   const isLast = i === lane.lastIdx
-                  const belongs = event.sessionId === lane.sessionId
+                  const belongs = event.sessionId === lane.sessionId && !event.passive
                   const isLabelRow = i === lane.labelIdx
                   const x = lane.column * LANE_W
                   const { referrer } = lane
+                  const hasPlatform = !lane.assistant && !!(lane.browser || lane.os)
                   return (
                     <div key={lane.sessionId}>
                       {belongs ? (
@@ -216,7 +235,10 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }
                           >
                             {lane.sessionId.slice(0, 8)}
                           </ProjectLink>
-                          {(lane.browser || lane.os) && (
+                          {lane.assistant && (
+                            <AssistantName name={lane.assistant.name} size={12} className="text-xs text-faint" />
+                          )}
+                          {hasPlatform && (
                             <PlatformLabel
                               browser={lane.browser}
                               os={lane.os}
@@ -227,6 +249,8 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }
                               className="text-xs text-faint"
                             />
                           )}
+                          {/* The name comes with a second answer, and the id stays where it is then. */}
+                          {lane.onlyCalls && !lane.assistant && !hasPlatform && <span className="h-4" />}
                           {referrer && (
                             <span
                               className="flex items-center gap-1.5 text-xs text-faint whitespace-nowrap"
@@ -253,6 +277,10 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }
 }, sameDay)
 
 // Main Component
+
+const noAssistantsAtom = atom(NO_ASSISTANTS)
+// The names stay up while they are asked for again.
+const whileAsking = (last?: Assistants) => last ?? NO_ASSISTANTS
 
 const UserActivity = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
@@ -302,6 +330,12 @@ const UserActivity = () => {
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
+  // Hardly anybody has an assistant, so the server is asked only where one did something.
+  const hasCalls = useMemo(() => !!events?.some(isAssistantCall), [events])
+  const assistantsAtom = assistantSessionsFamilyAtom(profileId ?? '')
+  const assistants = useAtomValue(hasCalls ? unwrap(assistantsAtom, whileAsking) : noAssistantsAtom)
+  const askAgain = useSetAtom(assistantsAtom)
+
   // The window the last request was issued with. A fresh load re-resolves it; "Load more" reuses it,
   // so every page of a result set is fetched against the window its cursor was issued from.
   const queryRangeRef = useRef(timeRange)
@@ -337,6 +371,8 @@ const UserActivity = () => {
         if (pageToken) {
           setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...resp.events], nextToken })
         } else {
+          // Nothing reads it yet on a first load, so the one request then is the one that the rows bring.
+          if (resp.events.some(isAssistantCall)) askAgain()
           // Only a fresh load restamps `updated`; "Load more" appends rows fetched at the original time.
           setAnswer({
             query,
@@ -356,7 +392,7 @@ const UserActivity = () => {
         if (seq === requestRef.current) setLoading(false)
       }
     },
-    [profileId, request, query, timeRange, headers, activityRPC, setAnswer],
+    [profileId, request, query, timeRange, headers, activityRPC, setAnswer, askAgain],
   )
 
   useEffect(() => {
@@ -464,6 +500,7 @@ const UserActivity = () => {
               profileId={profileId!}
               range={dates ?? timeRange}
               now={now}
+              assistants={assistants}
             />
           ))}
 

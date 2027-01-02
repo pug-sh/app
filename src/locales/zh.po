@@ -3034,6 +3034,10 @@ msgstr "AI 和搜索引擎爬虫"
 msgid "AI answers"
 msgstr "AI 回答"
 
+#: src/pages/routegen/profiles/[profileId]/_assistant.tsx
+msgid "AI assistant"
+msgstr "AI 助手"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "AI connections"
 msgstr "AI 连接"

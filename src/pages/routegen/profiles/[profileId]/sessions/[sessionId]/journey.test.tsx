@@ -159,12 +159,13 @@ describe('printing Journey', () => {
 describe('a passive event', () => {
   it('says so on its step, and between the pages', () => {
     show([
-      passive(-1, 'app_update', { $appName: 'Pug Market' }),
+      passive(-90, 'app_update', { $appName: 'Pug Market' }),
       view(0, 'https://pug.sh/'),
       passive(3, 'payment_failed'),
       on(5, 'click', 'https://pug.sh/', { x: 1, y: 1, text: 'Go' }),
     ])
     expect(screen.getAllByText('passive')).toHaveLength(2)
+    expect(screen.getByText('-1:30')).toBeTruthy()
     const step = screen.getByText('payment_failed').closest('.group') as HTMLElement
     expect(within(step).getByText('passive')).toBeTruthy()
   })

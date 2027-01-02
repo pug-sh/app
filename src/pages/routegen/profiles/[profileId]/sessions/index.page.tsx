@@ -22,6 +22,7 @@ import { useRouteParams } from '@/lib/route-params'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { AssistantName } from '../_assistant'
 
 const formatDuration = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -72,14 +73,19 @@ const SessionRow = memo(function SessionRow({
       </td>
       <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{formatCount(Number(s.eventCount))}</td>
       <td className="py-2.5 pr-4 text-xs text-muted-foreground">
-        <PlatformLabel
-          browser={s.browser}
-          os={s.os}
-          device={s.device}
-          platform={s.platform}
-          bot={s.bot}
-          iconSize={14}
-        />
+        {s.assistant ? (
+          // It can call itself anything, and a table gives a long name all the room it asks for.
+          <AssistantName name={s.assistant.name} className="max-w-48" />
+        ) : (
+          <PlatformLabel
+            browser={s.browser}
+            os={s.os}
+            device={s.device}
+            platform={s.platform}
+            bot={s.bot}
+            iconSize={14}
+          />
+        )}
       </td>
     </tr>
   )

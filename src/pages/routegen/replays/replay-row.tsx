@@ -17,6 +17,7 @@ import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-pro
 import { formatDuration } from '@/lib/duration'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatLocal } from '@/lib/intl'
+import { datedOf } from '@/lib/passive-events'
 import { structGet } from '@/lib/struct'
 import { formatDay } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -181,7 +182,7 @@ export const ReplayRow = memo(function ReplayRow({
   const steps = useMemo(() => happenedIn(events ?? [], start, end, reached).steps, [events, start, end, reached])
   const goals = goalsOf(steps, reached)
   const stoodOut = [rageClickCount, deadClickCount, goals.length].filter(Boolean).length
-  const auto = events?.[0]?.autoProperties
+  const auto = datedOf(events ?? [])[0]?.autoProperties
   const [city, country] = [structGet(auto, '$city'), structGet(auto, '$country')]
   const startedAt = new Date(start)
 

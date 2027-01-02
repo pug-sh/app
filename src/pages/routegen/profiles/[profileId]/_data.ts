@@ -7,6 +7,7 @@ import { activityRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { eventAvatarUrl } from '@/components/live-map/live-visitors'
 import { pageRetryAtom } from '@/data/page-retry.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { botOf } from '@/lib/auto-properties'
 import { isCookielessId } from '@/lib/cookieless'
 import { crawlerOf, isCrawlerId } from '@/lib/crawlers'
 import { structGet } from '@/lib/struct'
@@ -71,6 +72,34 @@ export const profileStatsFamilyAtom = atomFamily((profileId: string) =>
   }),
 )
 
+export type Assistants = ReadonlyMap<string, { name: string }>
+
+// The same object every time, so that nothing is drawn again for it.
+export const NO_ASSISTANTS: Assistants = new Map()
+
+// The sessions that an assistant had for somebody, by id, for the lanes beside their events. Of those events a filter, the
+// next page or another day can hold back the one page view that makes a session a visit, so only the server can tell. It
+// is asked without a time range, or it would go by the events in that alone.
+export const assistantSessionsFamilyAtom = atomFamily((profileId: string) =>
+  atomWithRefresh(async (get): Promise<Assistants> => {
+    const rpc = get(activityRPCAtom)
+    const headers = get(projectHeaderAtom)
+    if (!headers) return NO_ASSISTANTS
+    try {
+      const { sessions } = await rpc.getProfileSessions(
+        { distinctId: profileId, pageSize: 1000, includeBots: true },
+        { headers },
+      )
+      return new Map(
+        sessions.flatMap(({ sessionId, assistant }) => (assistant ? [[sessionId, assistant] as const] : [])),
+      )
+    } catch (err) {
+      console.error("GetProfileSessions failed; leaving an assistant's sessions without its name:", err)
+      return NO_ASSISTANTS
+    }
+  }),
+)
+
 // A crawler has no profile, and a session per active day, so its totals come from one stats read
 // rather than summing an unbounded session list.
 export const crawlerFamilyAtom = atomFamily((crawlerId: string) =>
@@ -102,7 +131,8 @@ export const crawlerFamilyAtom = atomFamily((crawlerId: string) =>
   }),
 )
 
-// One id is one UTC day (~48 sessions), so one page holds them all; include_bots keeps the bot sessions.
+// One id is one UTC day (~48 sessions), so one page holds them all; include_bots keeps the bot sessions. The number of
+// events and the times are the stats', since passive events are in no session.
 export const visitorFamilyAtom = atomFamily((visitorId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
@@ -111,23 +141,24 @@ export const visitorFamilyAtom = atomFamily((visitorId: string) =>
     if (!headers) return { visitor: null, failed: false }
 
     try {
-      const [{ sessions }, { events }] = await Promise.all([
+      const [{ stats }, { sessions }, { events }] = await Promise.all([
+        rpc.getProfileStats({ distinctId: visitorId, includeBots: true }, { headers }),
         rpc.getProfileSessions(
           { distinctId: visitorId, pageSize: 1000, sort: ProfileSessionSort.STARTED_AT, includeBots: true },
           { headers },
         ),
         rpc.getActivityFeed({ distinctId: visitorId, pageSize: 1, includeBots: true }, { headers }),
       ])
-      if (sessions.length === 0 || events.length === 0) return { visitor: null, failed: false }
-
       const latest = events[0]
+      if (!latest) return { visitor: null, failed: false }
+
       const auto = latest.autoProperties
       const visitor = {
-        totalEvents: sessions.reduce((sum, s) => sum + s.eventCount, 0n),
+        totalEvents: stats?.totalEvents ?? 0n,
         sessions: sessions.length,
-        firstSeen: tsToDate(sessions[sessions.length - 1].startedAt),
-        lastSeen: tsToDate(latest.occurTime),
-        bot: sessions.every(s => s.bot),
+        firstSeen: tsToDate(stats?.firstSeen),
+        lastSeen: tsToDate(stats?.lastSeen),
+        bot: sessions.length > 0 ? sessions.every(s => s.bot) : botOf(auto),
         browser: structGet(auto, '$browser'),
         browserVersion: structGet(auto, '$browserVersion'),
         os: structGet(auto, '$os'),

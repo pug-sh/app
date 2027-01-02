@@ -3034,6 +3034,10 @@ msgstr "Rastreadores de IA y de búsqueda"
 msgid "AI answers"
 msgstr "Respuestas IA"
 
+#: src/pages/routegen/profiles/[profileId]/_assistant.tsx
+msgid "AI assistant"
+msgstr "Asistente de IA"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "AI connections"
 msgstr "Conexiones de IA"

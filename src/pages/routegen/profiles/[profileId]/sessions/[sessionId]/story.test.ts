@@ -614,7 +614,7 @@ describe('a passive event', () => {
     expect(rows.map(row => [row.type, kinds(row)])).toEqual([['chapter', ['app_close', 'app_background', 'purchase']]])
   })
 
-  it('stands on its own where no page is open, and never before the start', () => {
+  it('stands on its own where no page is open, also before the first thing they did', () => {
     const rows = storyOf(
       feed(
         passive(-2, 'app_update', { $appName: 'Pug Market' }),
@@ -623,7 +623,7 @@ describe('a passive event', () => {
       ),
     )
     expect(rows.map(row => [row.type, row.type === 'marker' && [row.kind, row.at, row.event.passive]])).toEqual([
-      ['marker', ['app_update', 0, true]],
+      ['marker', ['app_update', -2000, true]],
       ['marker', ['app_open', 0, false]],
       ['chapter', false],
     ])
