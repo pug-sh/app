@@ -3,6 +3,7 @@ import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea, OutcomeSchema, Search } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { eventKey, sameEvent } from '../goals/same-event'
 import { pileOf } from './piles'
+import { lastResult, runningTry } from './tries'
 import { areMostlyCookieless } from './verdicts'
 
 interface GoalLike {
@@ -59,11 +60,13 @@ export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goa
 })
 
 /**
- * Another one for every choice, and after every test. An element that says what the ideas come to has it as its key, or
- * a page translator would leave the words from before.
+ * Another one for every choice, and after every test and try. An element that says what the ideas come to has it as its
+ * key, or a page translator would leave the words from before.
  */
-export const saidKey = ({ key, ideas, search }: Aim<unknown>) =>
-  [key, search?.searchTime?.seconds, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
+export const saidKey = ({ key, ideas, search }: Aim<unknown>) => {
+  const said = ideas.map(idea => `${idea.id} ${idea.test?.testTime?.seconds} ${!!lastResult(idea)}`)
+  return [key, search?.searchTime?.seconds, ...said].join()
+}
 
 /** The same as the server has it, for what an idea says and for who got there. */
 export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof OutcomeSchema> => ({
@@ -119,10 +122,13 @@ export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
 export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
   ids.flatMap(id => aims.filter(({ ideas }) => ideas.some(idea => idea.id === id)).map(aim => ({ id, aim }))).at(0)
 
-// The one the page opens with: what it was left with, or else what it has the most to say about. That isn't coming back
-// where pug would know hardly anybody again, and nothing that pug alone has looked into without finding anything to
-// try: it does so for every goal. What a new idea is about can't be its result as well, so that goes only where there
-// is nothing else.
+// Whether it is still to be tried.
+const isToTry = (idea: Idea) => pileOf(idea) === 'worth' && !lastResult(idea)
+
+// The one the page opens with: what it was left with, then what something is being tried for, or else what it has the
+// most to say about. That isn't coming back where pug would know hardly anybody again, and nothing that pug alone has
+// looked into without finding anything to try: it does so for every goal. What a new idea is about can't be its result as
+// well, so that goes only where there is nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
   { last, isApp, except }: { last?: number; isApp: boolean; except?: EventFilter },
@@ -132,7 +138,8 @@ export const startAim = <Goal>(
   const byUse = isApp ? from[0] : from.find(({ goal }) => goal)
   return (
     from.find(({ key }) => digestOf(key) === last) ??
-    from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
+    from.find(({ ideas }) => ideas.some(runningTry)) ??
+    from.find(({ ideas }) => ideas.some(isToTry)) ??
     from.find(aim => writtenIn(aim).length > 0 && !areMostlyCookieless(aim)) ??
     byUse ??
     from.at(0)

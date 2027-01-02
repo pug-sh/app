@@ -7,12 +7,14 @@ import type { Aim } from './aims'
 import { NOTE, SMALL_TITLE, TEXT_BUTTON } from './look'
 import { type pilesOf, type Reason, shortListOf, type Thing } from './piles'
 import { AimName, ThingName } from './thing-name'
+import { Result } from './trying'
 
 const NAME = cn(
   'min-w-0 cursor-pointer rounded-sm text-left wrap-anywhere underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=true]:font-medium',
 )
 
-// Three things at most are worth trying at once, whatever else there is.
+// Three things at most are worth trying at once, whatever else there is. What somebody is trying is one of them, and so is
+// what stands large.
 const MOST_TO_TRY = 3
 const MOST_NAMES = 5
 
@@ -92,7 +94,7 @@ const Names = ({
 }) => (
   <ul className="mt-2 space-y-1.5 text-sm">
     {things.map(thing => (
-      <li key={thing.idea.id} className="flex">
+      <li key={thing.idea.id} className="flex flex-col items-start">
         <button
           type="button"
           aria-current={thing === large || undefined}
@@ -101,6 +103,7 @@ const Names = ({
         >
           <ThingName idea={thing.idea} goal={thing.goal} />
         </button>
+        {thing.tried && <Result attempt={thing.tried} />}
       </li>
     ))}
   </ul>
@@ -177,7 +180,7 @@ const List = ({
 
 /** What else was tested for the same, as names beside what stands large. */
 export const PileLists = ({
-  piles: { worth, notWorth, open },
+  piles: { trying, worth, notWorth, open, tried },
   aim,
   large,
   first,
@@ -198,15 +201,22 @@ export const PileLists = ({
   const goal = aim.event && <AimName event={aim.event} goal={aim.goal} />
   const others = worth.filter(thing => thing !== large)
   const isAlso = others.length < worth.length
-  if (others.length + notWorth.length + open.length === 0 && !onWrite && !first) return null
+  // Nobody would find the way back to it from something else.
+  const now = trying && trying !== large ? [trying] : []
+  const isEmpty = [now, others, notWorth, open, tried].every(({ length }) => length === 0)
+  if (isEmpty && !onWrite && !first) return null
+
+  let worthTitle = isAlso ? t`Also worth trying` : t`Worth trying`
+  if (trying) worthTitle = t`Try next`
 
   return (
     <div className="space-y-8 border-l border-border pl-8 @max-[43rem]:border-t @max-[43rem]:border-l-0 @max-[43rem]:pt-8 @max-[43rem]:pl-0">
       {first}
+      <List title={t`Trying now`} things={now} most={1} onShow={onShow} />
       <List
-        title={isAlso ? t`Also worth trying` : t`Worth trying`}
+        title={worthTitle}
         things={others}
-        most={isAlso ? MOST_TO_TRY - 1 : MOST_TO_TRY}
+        most={MOST_TO_TRY - (trying ? 1 : 0) - (isAlso ? 1 : 0)}
         onShow={onShow}
       />
       <List
@@ -218,6 +228,7 @@ export const PileLists = ({
         onShow={onShow}
       />
       <List title={t`Can't say yet`} things={open} most={MOST_NAMES} large={large} onShow={onShow} />
+      <List title={t`Tried before`} things={tried} most={MOST_NAMES} large={large} onShow={onShow} />
       {onWrite && (
         <div className="text-sm print:hidden">
           <p className="text-muted-foreground">

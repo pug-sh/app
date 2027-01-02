@@ -1,11 +1,24 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { pageEvent } from '@/test/goal-events'
 import { CALL, have, inAcme } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
-import { haveIdeas, idea, inList, large, mount, namesIn, reaching, SHARES, shown, test } from '@/test/ideas'
+import {
+  at,
+  attempt,
+  haveIdeas,
+  idea,
+  inList,
+  large,
+  mount,
+  namesIn,
+  reaching,
+  SHARES,
+  shown,
+  test,
+} from '@/test/ideas'
 import { translatePage } from '@/test/page-translator'
 import { loadIdeasAtom } from './ideas.atoms'
 
@@ -54,6 +67,8 @@ const open = (kind: string, didCount: bigint) =>
     test: test(Verdict.NEEDS_MORE_PEOPLE, { comparison: { didCount, neededCount: 900n } }),
   })
 const two = (each: (name: string) => Idea) => [each('one'), each('other')]
+// The titles of the lists, from top to bottom.
+const titles = () => screen.queryAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -90,6 +105,122 @@ describe('what else is worth trying', () => {
     expect(screen.queryByRole('region', { name: 'Also worth trying' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Not worth pushing' })).toBeNull()
     expect(screen.queryByRole('region', { name: "Can't say yet" })).toBeNull()
+  })
+})
+
+describe('while something is being tried', () => {
+  const TRIED = idea({ ...flat('tour_taken', 30n), tries: [attempt()] })
+  const FOUR = [worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6)]
+
+  it('has two to try next, and nothing else calls itself the next one', async () => {
+    haveIdeas(...FOUR, TRIED)
+    await mount()
+    expect(large().textContent).toBe('Tour taken')
+    expect(titles()).toEqual(['Try next'])
+    expect(namesIn('Try next')).toEqual(['A done', 'B done'])
+    expect(button('2 more')).toBeTruthy()
+
+    await press('A done')
+    expect(large().previousElementSibling?.textContent).toBe('Also worth trying: get more new visitors to do this')
+  })
+
+  // Nobody would find the way back to it.
+  it('has that first where something else is large', async () => {
+    haveIdeas(...FOUR, TRIED, flat('e_done', 9n))
+    shown('a_done')
+    await mount()
+    expect(titles()).toEqual(['Trying now', 'Try next', 'Not worth pushing'])
+    expect(namesIn('Trying now')).toEqual(['Tour taken'])
+    // Three at once, with the one that is large.
+    expect(namesIn('Try next')).toEqual(['B done'])
+
+    await press('E done')
+    expect(namesIn('Trying now')).toEqual(['Tour taken'])
+    expect(namesIn('Try next')).toEqual(['A done', 'B done'])
+
+    await press('Tour taken')
+    expect(large().textContent).toBe('Tour taken')
+    expect(titles()).toEqual(['Try next', 'Not worth pushing'])
+  })
+
+  it('has that first beside the form too', async () => {
+    haveIdeas(...FOUR, TRIED)
+    await mount()
+    await press('Let Pug test it')
+    expect(titles()).toEqual(['Trying now', 'Try next'])
+  })
+})
+
+describe('what was tried before', () => {
+  const tried = (kind: string, day: string, result: TryResult) =>
+    idea({ ...worth(kind, 9), tries: [attempt({ endTime: at(day), result })] })
+  // Each name, what came of it, and whether that has a check mark.
+  const results = () =>
+    inList('Tried before')
+      .getAllByRole('listitem')
+      .map(item => [
+        item.querySelector('button')?.textContent,
+        item.querySelector('p')?.textContent,
+        !!item.querySelector('svg'),
+      ])
+  const WORKED = tried('a_done', '2026-09-10', TryResult.WORKS)
+
+  it('comes last, each with what came of it', async () => {
+    haveIdeas(
+      WORKED,
+      tried('b_done', '2026-09-15', TryResult.DID_NOT_HELP),
+      tried('c_done', '2026-09-12', TryResult.CANNOT_TELL),
+      worth('d_done', 5),
+      worth('e_done', 4),
+      flat('f_done', 50n),
+      open('g_done', 40n),
+    )
+    await mount()
+    expect(large().textContent).toBe('D done')
+    expect(titles()).toEqual(['Also worth trying', 'Not worth pushing', "Can't say yet", 'Tried before'])
+    expect(results()).toEqual([
+      ['B done', "This didn't help", false],
+      ['C done', "Pug can't tell whether this helps", false],
+      ['A done', 'It looks like this works', true],
+    ])
+    expect(namesIn('Also worth trying')).toEqual(['E done'])
+  })
+
+  it('has five names, and the others behind a number', async () => {
+    const days = ['09', '10', '11', '12', '13', '14']
+    haveIdeas(...days.map(day => tried(`did_${day}`, `2026-09-${day}`, TryResult.WORKS)))
+    await mount()
+    expect(results()).toHaveLength(5)
+    await press('1 more')
+    expect(results().at(-1)).toEqual(['Did 09', 'It looks like this works', true])
+  })
+
+  it('keeps its place once it is large', async () => {
+    haveIdeas(WORKED, worth('d_done', 5))
+    await mount()
+    await press('A done')
+    expect(large().textContent).toBe('A done')
+    expect(results()).toHaveLength(1)
+    expect(inList('Tried before').getByRole('button').getAttribute('aria-current')).toBe('true')
+  })
+
+  it('is no list where nothing was, or where it is being tried again', async () => {
+    haveIdeas(worth('d_done', 5))
+    await mount()
+    expect(titles()).toEqual([])
+    cleanup()
+    haveIdeas(idea({ ...WORKED, tries: [attempt({ id: 't2' }), ...WORKED.tries] }))
+    await mount()
+    expect(titles()).toEqual([])
+  })
+
+  it('has what came of the last one on a page that a browser has translated', async () => {
+    haveIdeas(WORKED)
+    const store = await mount()
+    translatePage(document.body)
+    haveIdeas(tried('a_done', '2026-09-20', TryResult.DID_NOT_HELP))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(results()).toEqual([['A done', "This didn't help", false]])
   })
 })
 

@@ -17,6 +17,8 @@ import {
   OutcomeSchema,
   type Search,
   SearchSchema,
+  type Try,
+  TrySchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -36,7 +38,8 @@ export const BACK = create(OutcomeSchema, { kind: { case: 'secondWeekReturn', va
 export const reaching = (event: EventFilter | MessageInitShape<typeof EventFilterSchema>) =>
   create(OutcomeSchema, { kind: { case: 'sameDayEvent', value: { event } } })
 
-// Without the type's name that a spread idea brings along, by which plain parts of it would stay as they are.
+// Without the type's name that a spread idea brings along, by which plain parts of it would stay as they are. The same
+// goes for a try.
 type IdeaInit = Omit<Exclude<MessageInitShape<typeof IdeaSchema>, Idea>, '$typeName'> & { $typeName?: string }
 export const idea = ({ $typeName: _, ...init }: IdeaInit) =>
   create(IdeaSchema, { createTime: at('2026-08-01'), outcome: BACK, ...init })
@@ -53,6 +56,19 @@ export const test = (verdict: Verdict, init: MessageInitShape<typeof IdeaTestSch
     reachedCount: 220n,
     firstArrivalTime: at('2026-06-22'),
     heldUp: verdict === Verdict.HOLDS_UP || verdict === Verdict.STOPPED_HOLDING_UP,
+    ...init,
+  })
+
+// One that began on September 1. Of 2,000 people who came before it 60 did what the idea is about, and of 2,000 who came
+// since 140 do, unless it says otherwise.
+type TryInit = Omit<Exclude<MessageInitShape<typeof TrySchema>, Try>, '$typeName'> & { $typeName?: string }
+export const attempt = ({ $typeName: _, ...init }: TryInit = {}) =>
+  create(TrySchema, {
+    id: 't1',
+    startTime: at('2026-09-01'),
+    before: { arrivalCount: 2000n, didCount: 60n },
+    since: { arrivalCount: 2000n, didCount: 140n },
+    verdict: Verdict.NEEDS_MORE_PEOPLE,
     ...init,
   })
 
@@ -190,6 +206,16 @@ export const chosen = () => inChoices().queryByRole('button', { pressed: true })
 /** What stands large on the page: its name, and everything around that. */
 export const large = () => screen.getByRole('heading', { level: 2 })
 export const inLarge = () => within(large().parentElement as HTMLElement)
+
+/** The same as its lines, from top to bottom. */
+export const lines = () =>
+  [...(large().parentElement?.querySelectorAll('h2, p') ?? [])].flatMap(
+    ({ textContent }) => textContent?.replace(/\s+/g, ' ').trim() || [],
+  )
+
+/** How many are in colour in each crowd. */
+export const crowds = () =>
+  [...document.querySelectorAll('svg path[fill]')].map(path => path.getAttribute('d')?.match(/M/g)?.length)
 
 /** The names in one of the lists beside it, in their order. */
 export const inList = (name: string) => within(screen.getByRole('region', { name }))

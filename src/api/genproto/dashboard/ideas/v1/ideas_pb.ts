@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/ideas/v1/ideas.proto.
  */
 export const file_dashboard_ideas_v1_ideas: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYXNoYm9hcmQvaWRlYXMvdjEvaWRlYXMucHJvdG8SEmRhc2hib2FyZC5pZGVhcy52MSIPCgtMaXN0UmVxdWVzdFgCInAKDExpc3RSZXNwb25zZRInCgVpZGVhcxgBIAMoCzIYLmRhc2hib2FyZC5pZGVhcy52MS5JZGVhEjUKEW5pZ2h0bHlfdGVzdF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIsUECg1DcmVhdGVSZXF1ZXN0EvsDCgVldmVudBgBIAEoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlckLTA7pIzwO6AZ8BChpzYXZlZF9ldmVudF9vbmx5X2luX2NoYXJ0cxJlYSBzYXZlZCBldmVudCB3b3JrcyBvbmx5IGluIHRoZSBldmVudHMgb2YgYSB0cmVuZHMsIHNlZ21lbnRhdGlvbiwgZnVubmVsLCBvciB3ZWVrZGF5IGFuZCBob3VyIGluc2lnaHQaGiF0aGlzLmtpbmQuc3RhcnRzV2l0aCgnQCcpugE/Cg9pZGVhX2V2ZW50X2tpbmQSG2FuIGlkZWEgbmVlZHMgYW4gZXZlbnQga2luZBoPdGhpcy5raW5kICE9ICcnugHjAQoWaWRlYV9ldmVudF9ub3RfcHJvZmlsZRJaYW4gaWRlYSBpcyBhYm91dCBzb21ldGhpbmcgcGVvcGxlIGRvLCBzbyBpdHMgZXZlbnQgY2FuJ3QgYmUgZmlsdGVyZWQgYnkgYSBwcm9maWxlIHByb3BlcnR5Gm10aGlzLmZpbHRlcnMuc2l6ZSgpID4gNTAgfHwgdGhpcy5maWx0ZXJzLmFsbChmLCBmLnNvdXJjZSAhPSBjb21tb24udjEuUHJvcGVydHlTb3VyY2UuUFJPUEVSVFlfU09VUkNFX1BST0ZJTEUpyAEBEjQKB291dGNvbWUYAiABKAsyGy5kYXNoYm9hcmQuaWRlYXMudjEuT3V0Y29tZUIGukgDyAEBWAIiOgoOQ3JlYXRlUmVzcG9uc2USJgoEaWRlYRgBIAEoCzIYLmRhc2hib2FyZC5pZGVhcy52MS5JZGVhWAIipAIKDVVwZGF0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JBLqAQoMZGlzcGxheV9uYW1lGAIgASgJQtMBukjPAboBxAEKEWlkZWFfZGlzcGxheV9uYW1lEkthbiBpZGVhJ3MgbmFtZSBpcyBlbXB0eSwgb3Igb25lIGxpbmUgd2l0aCBzb21ldGhpbmcgb3RoZXIgdGhhbiBzcGFjZXMgaW4gaXQaYnRoaXMgPT0gJycgfHwgdGhpcy5tYXRjaGVzKCdeW15cXHB7Q2N9XFxwe1psfVxccHtacH1dKlteXFxwe0NjfVxccHtafV1bXlxccHtDY31cXHB7Wmx9XFxwe1pwfV0qJCcpyAEBcgIYKFgCIjoKDlVwZGF0ZVJlc3BvbnNlEiYKBGlkZWEYASABKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYVgCIjcKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIiNQoLVGVzdFJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIjgKDFRlc3RSZXNwb25zZRImCgRpZGVhGAEgASgLMhguZGFzaGJvYXJkLmlkZWFzLnYxLklkZWFYAiIXChNMaXN0U2VhcmNoZXNSZXF1ZXN0WAIiWQoUTGlzdFNlYXJjaGVzUmVzcG9uc2USLAoIc2VhcmNoZXMYASADKAsyGi5kYXNoYm9hcmQuaWRlYXMudjEuU2VhcmNoEhEKCXNlYXJjaGluZxgCIAEoCFgCIjQKCkdldFJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIjcKC0dldFJlc3BvbnNlEiYKBGlkZWEYASABKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYVgCIvsCCgZTZWFyY2gSLAoHb3V0Y29tZRgBIAEoCzIbLmRhc2hib2FyZC5pZGVhcy52MS5PdXRjb21lEhcKD291dGNvbWVfZ29hbF9pZBgCIAEoCRIvCgtzZWFyY2hfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoFZmluZHMYBCADKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYRITCgt0cmllZF9jb3VudBgFIAEoAxIVCg1hcnJpdmFsX2NvdW50GAYgASgDEhwKFG5lZWRlZF9hcnJpdmFsX2NvdW50GAcgASgDEjEKDWV4cGVjdGVkX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKE2NvdW50aW5nX3N0YXJ0X3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGNvb2tpZWxlc3NfY291bnQYCiABKANYAiKjAQoTTGlzdEpvdXJuZXlzUmVxdWVzdBI0CgdvdXRjb21lGAEgASgLMhsuZGFzaGJvYXJkLmlkZWFzLnYxLk91dGNvbWVCBrpIA8gBARIcCglwYWdlX3NpemUYAiABKAVCCbpIBhoEGBQoABI2CgpwYWdlX3Rva2VuGAMgASgJQiK6SB9yHTIbXiR8XlswLTldezEsMTJ9X1swLTldezEsMn0kWAIiYAoUTGlzdEpvdXJuZXlzUmVzcG9uc2USLQoIam91cm5leXMYASADKAsyGy5kYXNoYm9hcmQuaWRlYXMudjEuSm91cm5leRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlYAiKgAgoHSm91cm5leRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUSEgoKc2Vzc2lvbl9pZBgCIAEoCRIuCgpzdGFydF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZXR1cm5fZGF5X2NvdW50GAQgASgFEjAKDG91dGNvbWVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoHYXJyaXZhbBgGIAEoCzIbLmRhc2hib2FyZC5pZGVhcy52MS5BcnJpdmFsEicKBXN0ZXBzGAcgAygLMhguZGFzaGJvYXJkLmlkZWFzLnYxLlN0ZXBYAiKIAQoHQXJyaXZhbBIPCgdjaGFubmVsGAEgASgJEhcKD3JlZmVycmVyX2RvbWFpbhgCIAEoCRISCgp1dG1fc291cmNlGAMgASgJEhQKDHV0bV9jYW1wYWlnbhgEIAEoCRInCgdsYW5kaW5nGAUgASgLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyWAIibgoEU3RlcBIlCgVldmVudBgBIAEoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlchINCgVjb3VudBgCIAEoBRIuCgpmaXJzdF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIugCCgRJZGVhEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIlCgVldmVudBgDIAEoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlchIsCgdvdXRjb21lGAQgASgLMhsuZGFzaGJvYXJkLmlkZWFzLnYxLk91dGNvbWUSLwoLY3JlYXRlX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2dvYWxfaWQYBiABKAkSFwoPb3V0Y29tZV9nb2FsX2lkGAcgASgJEioKBHRlc3QYCCABKAsyHC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYVRlc3QSGAoQc3RlcF90b19nb2FsX2lkcxgKIAMoCRInCh9ob2xkc191cF9mb3Jfc2Vjb25kX3dlZWtfcmV0dXJuGAsgASgIEh0KFWhvbGRzX3VwX2Zvcl9nb2FsX2lkcxgMIAMoCVgCIpoBCgdPdXRjb21lEkIKEnNlY29uZF93ZWVrX3JldHVybhgBIAEoCzIkLmRhc2hib2FyZC5pZGVhcy52MS5TZWNvbmRXZWVrUmV0dXJuSAASOgoOc2FtZV9kYXlfZXZlbnQYAiABKAsyIC5kYXNoYm9hcmQuaWRlYXMudjEuU2FtZURheUV2ZW50SABCDQoEa2luZBIFukgCCAFYAiIUChBTZWNvbmRXZWVrUmV0dXJuWAIingQKDFNhbWVEYXlFdmVudBKLBAoFZXZlbnQYASABKAsyFi5jb21tb24udjEuRXZlbnRGaWx0ZXJC4wO6SN8DugGfAQoac2F2ZWRfZXZlbnRfb25seV9pbl9jaGFydHMSZWEgc2F2ZWQgZXZlbnQgd29ya3Mgb25seSBpbiB0aGUgZXZlbnRzIG9mIGEgdHJlbmRzLCBzZWdtZW50YXRpb24sIGZ1bm5lbCwgb3Igd2Vla2RheSBhbmQgaG91ciBpbnNpZ2h0GhohdGhpcy5raW5kLnN0YXJ0c1dpdGgoJ0AnKboBSgoXaWRlYV9vdXRjb21lX2V2ZW50X2tpbmQSHmFuIG91dGNvbWUgbmVlZHMgYW4gZXZlbnQga2luZBoPdGhpcy5raW5kICE9ICcnugHoAQoeaWRlYV9vdXRjb21lX2V2ZW50X25vdF9wcm9maWxlEldhbiBvdXRjb21lIGlzIHNvbWV0aGluZyBwZW9wbGUgZG8sIHNvIGl0cyBldmVudCBjYW4ndCBiZSBmaWx0ZXJlZCBieSBhIHByb2ZpbGUgcHJvcGVydHkabXRoaXMuZmlsdGVycy5zaXplKCkgPiA1MCB8fCB0aGlzLmZpbHRlcnMuYWxsKGYsIGYuc291cmNlICE9IGNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZS5QUk9QRVJUWV9TT1VSQ0VfUFJPRklMRSnIAQFYAiK5BAoISWRlYVRlc3QSLQoJdGVzdF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgd2ZXJkaWN0GAIgASgOMhsuZGFzaGJvYXJkLmlkZWFzLnYxLlZlcmRpY3QSMgoKY29tcGFyaXNvbhgDIAEoCzIeLmRhc2hib2FyZC5pZGVhcy52MS5Db21wYXJpc29uEjMKD2NvbXBhcmlzb25fdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOAoQbGF0ZXJfY29tcGFyaXNvbhgFIAEoCzIeLmRhc2hib2FyZC5pZGVhcy52MS5Db21wYXJpc29uEjoKEmVhcmxpZXJfY29tcGFyaXNvbhgGIAEoCzIeLmRhc2hib2FyZC5pZGVhcy52MS5Db21wYXJpc29uEhUKDWFycml2YWxfY291bnQYByABKAMSFQoNcmVhY2hlZF9jb3VudBgIIAEoAxI2ChJmaXJzdF9hcnJpdmFsX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKE2NvdW50aW5nX3N0YXJ0X3RpbWUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEGNvb2tpZWxlc3NfY291bnQYCyABKAMSEgoKdXN1YWxfc3RlcBgMIAEoCBIPCgdoZWxkX3VwGA0gASgIEhEKCWRpZF9jb3VudBgOIAEoA1gCIpEDCgpDb21wYXJpc29uEhEKCWRpZF9jb3VudBgBIAEoAxIVCg1yZWFjaGVkX3NoYXJlGAIgASgBEhwKFG90aGVyc19yZWFjaGVkX3NoYXJlGAMgASgBEhoKEnJlc3RfcmVhY2hlZF9zaGFyZRgEIAEoARIUCgxuZWVkZWRfY291bnQYBSABKAMSMQoNZXhwZWN0ZWRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoGbW9udGhzGAcgAygLMiMuZGFzaGJvYXJkLmlkZWFzLnYxLk1vbnRoQ29tcGFyaXNvbhIzCgZ0aGlyZHMYCCADKAsyIy5kYXNoYm9hcmQuaWRlYXMudjEuVGhpcmRDb21wYXJpc29uEjUKB3N5c3RlbXMYCSADKAsyJC5kYXNoYm9hcmQuaWRlYXMudjEuU3lzdGVtQ29tcGFyaXNvbhIYChBvdGhlcnNfc2FtZV9raW5kGAogASgIEhkKEWRpZF9yZWFjaGVkX3NoYXJlGAsgASgBWAIiVwoPTW9udGhDb21wYXJpc29uEg0KBW1vbnRoGAEgASgJEhUKDXJlYWNoZWRfc2hhcmUYAiABKAESHAoUb3RoZXJzX3JlYWNoZWRfc2hhcmUYAyABKAFYAiKmAQoPVGhpcmRDb21wYXJpc29uEi4KCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1yZWFjaGVkX3NoYXJlGAMgASgBEhwKFG90aGVyc19yZWFjaGVkX3NoYXJlGAQgASgBWAIiUgoQU3lzdGVtQ29tcGFyaXNvbhIOCgZzeXN0ZW0YASABKAkSLAoHdmVyZGljdBgCIAEoDjIbLmRhc2hib2FyZC5pZGVhcy52MS5WZXJkaWN0WAIqlQIKB1ZlcmRpY3QSFwoTVkVSRElDVF9VTlNQRUNJRklFRBAAEhQKEFZFUkRJQ1RfSE9MRFNfVVAQARIVChFWRVJESUNUX09OTFlfS0VFThACEhkKFVZFUkRJQ1RfTk9fRElGRkVSRU5DRRADEhUKEVZFUkRJQ1RfT1RIRVJfV0FZEAQSGgoWVkVSRElDVF9OT1RfVEhST1VHSE9VVBAFEhwKGFZFUkRJQ1RfQUxNT1NUX0VWRVJZQk9EWRAGEh0KGVZFUkRJQ1RfTkVFRFNfTU9SRV9QRU9QTEUQBxIeChpWRVJESUNUX1NUT1BQRURfSE9MRElOR19VUBAIEhcKE1ZFUkRJQ1RfQ0FOTk9UX1RFTEwQCTACMqUFCgxJZGVhc1NlcnZpY2USSQoETGlzdBIfLmRhc2hib2FyZC5pZGVhcy52MS5MaXN0UmVxdWVzdBogLmRhc2hib2FyZC5pZGVhcy52MS5MaXN0UmVzcG9uc2USTwoGQ3JlYXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLkNyZWF0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuQ3JlYXRlUmVzcG9uc2USTwoGVXBkYXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLlVwZGF0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuVXBkYXRlUmVzcG9uc2USTwoGRGVsZXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLkRlbGV0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuRGVsZXRlUmVzcG9uc2USYQoMTGlzdFNlYXJjaGVzEicuZGFzaGJvYXJkLmlkZWFzLnYxLkxpc3RTZWFyY2hlc1JlcXVlc3QaKC5kYXNoYm9hcmQuaWRlYXMudjEuTGlzdFNlYXJjaGVzUmVzcG9uc2USRgoDR2V0Eh4uZGFzaGJvYXJkLmlkZWFzLnYxLkdldFJlcXVlc3QaHy5kYXNoYm9hcmQuaWRlYXMudjEuR2V0UmVzcG9uc2USSQoEVGVzdBIfLmRhc2hib2FyZC5pZGVhcy52MS5UZXN0UmVxdWVzdBogLmRhc2hib2FyZC5pZGVhcy52MS5UZXN0UmVzcG9uc2USYQoMTGlzdEpvdXJuZXlzEicuZGFzaGJvYXJkLmlkZWFzLnYxLkxpc3RKb3VybmV5c1JlcXVlc3QaKC5kYXNoYm9hcmQuaWRlYXMudjEuTGlzdEpvdXJuZXlzUmVzcG9uc2VCU1pDZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9kYXNoYm9hcmQvaWRlYXMvdjE7aWRlYXN2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_common_v1_filters, file_google_protobuf_timestamp, file_shared_profiles_v1_profiles]);
+  fileDesc("Ch5kYXNoYm9hcmQvaWRlYXMvdjEvaWRlYXMucHJvdG8SEmRhc2hib2FyZC5pZGVhcy52MSIPCgtMaXN0UmVxdWVzdFgCIogBCgxMaXN0UmVzcG9uc2USJwoFaWRlYXMYASADKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYRI1ChFuaWdodGx5X3Rlc3RfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOc3VwcG9ydHNfdHJpZXMYAyABKAhYAiLFBAoNQ3JlYXRlUmVxdWVzdBL7AwoFZXZlbnQYASABKAsyFi5jb21tb24udjEuRXZlbnRGaWx0ZXJC0wO6SM8DugGfAQoac2F2ZWRfZXZlbnRfb25seV9pbl9jaGFydHMSZWEgc2F2ZWQgZXZlbnQgd29ya3Mgb25seSBpbiB0aGUgZXZlbnRzIG9mIGEgdHJlbmRzLCBzZWdtZW50YXRpb24sIGZ1bm5lbCwgb3Igd2Vla2RheSBhbmQgaG91ciBpbnNpZ2h0GhohdGhpcy5raW5kLnN0YXJ0c1dpdGgoJ0AnKboBPwoPaWRlYV9ldmVudF9raW5kEhthbiBpZGVhIG5lZWRzIGFuIGV2ZW50IGtpbmQaD3RoaXMua2luZCAhPSAnJ7oB4wEKFmlkZWFfZXZlbnRfbm90X3Byb2ZpbGUSWmFuIGlkZWEgaXMgYWJvdXQgc29tZXRoaW5nIHBlb3BsZSBkbywgc28gaXRzIGV2ZW50IGNhbid0IGJlIGZpbHRlcmVkIGJ5IGEgcHJvZmlsZSBwcm9wZXJ0eRptdGhpcy5maWx0ZXJzLnNpemUoKSA+IDUwIHx8IHRoaXMuZmlsdGVycy5hbGwoZiwgZi5zb3VyY2UgIT0gY29tbW9uLnYxLlByb3BlcnR5U291cmNlLlBST1BFUlRZX1NPVVJDRV9QUk9GSUxFKcgBARI0CgdvdXRjb21lGAIgASgLMhsuZGFzaGJvYXJkLmlkZWFzLnYxLk91dGNvbWVCBrpIA8gBAVgCIjoKDkNyZWF0ZVJlc3BvbnNlEiYKBGlkZWEYASABKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYVgCIqQCCg1VcGRhdGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQS6gEKDGRpc3BsYXlfbmFtZRgCIAEoCULTAbpIzwG6AcQBChFpZGVhX2Rpc3BsYXlfbmFtZRJLYW4gaWRlYSdzIG5hbWUgaXMgZW1wdHksIG9yIG9uZSBsaW5lIHdpdGggc29tZXRoaW5nIG90aGVyIHRoYW4gc3BhY2VzIGluIGl0GmJ0aGlzID09ICcnIHx8IHRoaXMubWF0Y2hlcygnXlteXFxwe0NjfVxccHtabH1cXHB7WnB9XSpbXlxccHtDY31cXHB7Wn1dW15cXHB7Q2N9XFxwe1psfVxccHtacH1dKiQnKcgBAXICGChYAiI6Cg5VcGRhdGVSZXNwb25zZRImCgRpZGVhGAEgASgLMhguZGFzaGJvYXJkLmlkZWFzLnYxLklkZWFYAiI3Cg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCIjUKC1Rlc3RSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiI4CgxUZXN0UmVzcG9uc2USJgoEaWRlYRgBIAEoCzIYLmRhc2hib2FyZC5pZGVhcy52MS5JZGVhWAIibAoPU3RhcnRUcnlSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSMQoPcmVwbGFjZWRfdHJ5X2lkGAIgASgJQhi6SBVyEzIRXiR8XlswLTlhLXZdezIwfSRYAiI8ChBTdGFydFRyeVJlc3BvbnNlEiYKBGlkZWEYASABKAsyGC5kYXNoYm9hcmQuaWRlYXMudjEuSWRlYVgCImIKDlN0b3BUcnlSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSKAoGdHJ5X2lkGAIgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiI7Cg9TdG9wVHJ5UmVzcG9uc2USJgoEaWRlYRgBIAEoCzIYLmRhc2hib2FyZC5pZGVhcy52MS5JZGVhWAIiFwoTTGlzdFNlYXJjaGVzUmVxdWVzdFgCIlkKFExpc3RTZWFyY2hlc1Jlc3BvbnNlEiwKCHNlYXJjaGVzGAEgAygLMhouZGFzaGJvYXJkLmlkZWFzLnYxLlNlYXJjaBIRCglzZWFyY2hpbmcYAiABKAhYAiI0CgpHZXRSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiI3CgtHZXRSZXNwb25zZRImCgRpZGVhGAEgASgLMhguZGFzaGJvYXJkLmlkZWFzLnYxLklkZWFYAiL7AgoGU2VhcmNoEiwKB291dGNvbWUYASABKAsyGy5kYXNoYm9hcmQuaWRlYXMudjEuT3V0Y29tZRIXCg9vdXRjb21lX2dvYWxfaWQYAiABKAkSLwoLc2VhcmNoX3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKBWZpbmRzGAQgAygLMhguZGFzaGJvYXJkLmlkZWFzLnYxLklkZWESEwoLdHJpZWRfY291bnQYBSABKAMSFQoNYXJyaXZhbF9jb3VudBgGIAEoAxIcChRuZWVkZWRfYXJyaXZhbF9jb3VudBgHIAEoAxIxCg1leHBlY3RlZF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI3ChNjb3VudGluZ19zdGFydF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChBjb29raWVsZXNzX2NvdW50GAogASgDWAIiowEKE0xpc3RKb3VybmV5c1JlcXVlc3QSNAoHb3V0Y29tZRgBIAEoCzIbLmRhc2hib2FyZC5pZGVhcy52MS5PdXRjb21lQga6SAPIAQESHAoJcGFnZV9zaXplGAIgASgFQgm6SAYaBBgUKAASNgoKcGFnZV90b2tlbhgDIAEoCUIiukgfch0yG14kfF5bMC05XXsxLDEyfV9bMC05XXsxLDJ9JFgCImAKFExpc3RKb3VybmV5c1Jlc3BvbnNlEi0KCGpvdXJuZXlzGAEgAygLMhsuZGFzaGJvYXJkLmlkZWFzLnYxLkpvdXJuZXkSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJWAIioAIKB0pvdXJuZXkSLAoHcHJvZmlsZRgBIAEoCzIbLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlEhIKCnNlc3Npb25faWQYAiABKAkSLgoKc3RhcnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcmV0dXJuX2RheV9jb3VudBgEIAEoBRIwCgxvdXRjb21lX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB2Fycml2YWwYBiABKAsyGy5kYXNoYm9hcmQuaWRlYXMudjEuQXJyaXZhbBInCgVzdGVwcxgHIAMoCzIYLmRhc2hib2FyZC5pZGVhcy52MS5TdGVwWAIiiAEKB0Fycml2YWwSDwoHY2hhbm5lbBgBIAEoCRIXCg9yZWZlcnJlcl9kb21haW4YAiABKAkSEgoKdXRtX3NvdXJjZRgDIAEoCRIUCgx1dG1fY2FtcGFpZ24YBCABKAkSJwoHbGFuZGluZxgFIAEoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlclgCIm4KBFN0ZXASJQoFZXZlbnQYASABKAsyFi5jb21tb24udjEuRXZlbnRGaWx0ZXISDQoFY291bnQYAiABKAUSLgoKZmlyc3RfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBYAiKQAwoESWRlYRIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSJQoFZXZlbnQYAyABKAsyFi5jb21tb24udjEuRXZlbnRGaWx0ZXISLAoHb3V0Y29tZRgEIAEoCzIbLmRhc2hib2FyZC5pZGVhcy52MS5PdXRjb21lEi8KC2NyZWF0ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdnb2FsX2lkGAYgASgJEhcKD291dGNvbWVfZ29hbF9pZBgHIAEoCRIqCgR0ZXN0GAggASgLMhwuZGFzaGJvYXJkLmlkZWFzLnYxLklkZWFUZXN0EiYKBXRyaWVzGAkgAygLMhcuZGFzaGJvYXJkLmlkZWFzLnYxLlRyeRIYChBzdGVwX3RvX2dvYWxfaWRzGAogAygJEicKH2hvbGRzX3VwX2Zvcl9zZWNvbmRfd2Vla19yZXR1cm4YCyABKAgSHQoVaG9sZHNfdXBfZm9yX2dvYWxfaWRzGAwgAygJWAIimgEKB091dGNvbWUSQgoSc2Vjb25kX3dlZWtfcmV0dXJuGAEgASgLMiQuZGFzaGJvYXJkLmlkZWFzLnYxLlNlY29uZFdlZWtSZXR1cm5IABI6Cg5zYW1lX2RheV9ldmVudBgCIAEoCzIgLmRhc2hib2FyZC5pZGVhcy52MS5TYW1lRGF5RXZlbnRIAEINCgRraW5kEgW6SAIIAVgCIhQKEFNlY29uZFdlZWtSZXR1cm5YAiKeBAoMU2FtZURheUV2ZW50EosECgVldmVudBgBIAEoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlckLjA7pI3wO6AZ8BChpzYXZlZF9ldmVudF9vbmx5X2luX2NoYXJ0cxJlYSBzYXZlZCBldmVudCB3b3JrcyBvbmx5IGluIHRoZSBldmVudHMgb2YgYSB0cmVuZHMsIHNlZ21lbnRhdGlvbiwgZnVubmVsLCBvciB3ZWVrZGF5IGFuZCBob3VyIGluc2lnaHQaGiF0aGlzLmtpbmQuc3RhcnRzV2l0aCgnQCcpugFKChdpZGVhX291dGNvbWVfZXZlbnRfa2luZBIeYW4gb3V0Y29tZSBuZWVkcyBhbiBldmVudCBraW5kGg90aGlzLmtpbmQgIT0gJye6AegBCh5pZGVhX291dGNvbWVfZXZlbnRfbm90X3Byb2ZpbGUSV2FuIG91dGNvbWUgaXMgc29tZXRoaW5nIHBlb3BsZSBkbywgc28gaXRzIGV2ZW50IGNhbid0IGJlIGZpbHRlcmVkIGJ5IGEgcHJvZmlsZSBwcm9wZXJ0eRptdGhpcy5maWx0ZXJzLnNpemUoKSA+IDUwIHx8IHRoaXMuZmlsdGVycy5hbGwoZiwgZi5zb3VyY2UgIT0gY29tbW9uLnYxLlByb3BlcnR5U291cmNlLlBST1BFUlRZX1NPVVJDRV9QUk9GSUxFKcgBAVgCIrkECghJZGVhVGVzdBItCgl0ZXN0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB3ZlcmRpY3QYAiABKA4yGy5kYXNoYm9hcmQuaWRlYXMudjEuVmVyZGljdBIyCgpjb21wYXJpc29uGAMgASgLMh4uZGFzaGJvYXJkLmlkZWFzLnYxLkNvbXBhcmlzb24SMwoPY29tcGFyaXNvbl90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI4ChBsYXRlcl9jb21wYXJpc29uGAUgASgLMh4uZGFzaGJvYXJkLmlkZWFzLnYxLkNvbXBhcmlzb24SOgoSZWFybGllcl9jb21wYXJpc29uGAYgASgLMh4uZGFzaGJvYXJkLmlkZWFzLnYxLkNvbXBhcmlzb24SFQoNYXJyaXZhbF9jb3VudBgHIAEoAxIVCg1yZWFjaGVkX2NvdW50GAggASgDEjYKEmZpcnN0X2Fycml2YWxfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNwoTY291bnRpbmdfc3RhcnRfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQY29va2llbGVzc19jb3VudBgLIAEoAxISCgp1c3VhbF9zdGVwGAwgASgIEg8KB2hlbGRfdXAYDSABKAgSEQoJZGlkX2NvdW50GA4gASgDWAIikQMKCkNvbXBhcmlzb24SEQoJZGlkX2NvdW50GAEgASgDEhUKDXJlYWNoZWRfc2hhcmUYAiABKAESHAoUb3RoZXJzX3JlYWNoZWRfc2hhcmUYAyABKAESGgoScmVzdF9yZWFjaGVkX3NoYXJlGAQgASgBEhQKDG5lZWRlZF9jb3VudBgFIAEoAxIxCg1leHBlY3RlZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIzCgZtb250aHMYByADKAsyIy5kYXNoYm9hcmQuaWRlYXMudjEuTW9udGhDb21wYXJpc29uEjMKBnRoaXJkcxgIIAMoCzIjLmRhc2hib2FyZC5pZGVhcy52MS5UaGlyZENvbXBhcmlzb24SNQoHc3lzdGVtcxgJIAMoCzIkLmRhc2hib2FyZC5pZGVhcy52MS5TeXN0ZW1Db21wYXJpc29uEhgKEG90aGVyc19zYW1lX2tpbmQYCiABKAgSGQoRZGlkX3JlYWNoZWRfc2hhcmUYCyABKAFYAiJXCg9Nb250aENvbXBhcmlzb24SDQoFbW9udGgYASABKAkSFQoNcmVhY2hlZF9zaGFyZRgCIAEoARIcChRvdGhlcnNfcmVhY2hlZF9zaGFyZRgDIAEoAVgCIqYBCg9UaGlyZENvbXBhcmlzb24SLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJlYWNoZWRfc2hhcmUYAyABKAESHAoUb3RoZXJzX3JlYWNoZWRfc2hhcmUYBCABKAFYAiJSChBTeXN0ZW1Db21wYXJpc29uEg4KBnN5c3RlbRgBIAEoCRIsCgd2ZXJkaWN0GAIgASgOMhsuZGFzaGJvYXJkLmlkZWFzLnYxLlZlcmRpY3RYAiLxAgoDVHJ5EgoKAmlkGAEgASgJEi4KCnN0YXJ0X3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgZiZWZvcmUYBCABKAsyHC5kYXNoYm9hcmQuaWRlYXMudjEuVHJ5Q291bnQSKwoFc2luY2UYBSABKAsyHC5kYXNoYm9hcmQuaWRlYXMudjEuVHJ5Q291bnQSEgoKbW9yZV9kb19pdBgGIAEoCBIsCgd2ZXJkaWN0GAcgASgOMhsuZGFzaGJvYXJkLmlkZWFzLnYxLlZlcmRpY3QSMgoKY29tcGFyaXNvbhgIIAEoCzIeLmRhc2hib2FyZC5pZGVhcy52MS5Db21wYXJpc29uEi0KBnJlc3VsdBgJIAEoDjIdLmRhc2hib2FyZC5pZGVhcy52MS5UcnlSZXN1bHRYAiI2CghUcnlDb3VudBIVCg1hcnJpdmFsX2NvdW50GAEgASgDEhEKCWRpZF9jb3VudBgCIAEoA1gCKpUCCgdWZXJkaWN0EhcKE1ZFUkRJQ1RfVU5TUEVDSUZJRUQQABIUChBWRVJESUNUX0hPTERTX1VQEAESFQoRVkVSRElDVF9PTkxZX0tFRU4QAhIZChVWRVJESUNUX05PX0RJRkZFUkVOQ0UQAxIVChFWRVJESUNUX09USEVSX1dBWRAEEhoKFlZFUkRJQ1RfTk9UX1RIUk9VR0hPVVQQBRIcChhWRVJESUNUX0FMTU9TVF9FVkVSWUJPRFkQBhIdChlWRVJESUNUX05FRURTX01PUkVfUEVPUExFEAcSHgoaVkVSRElDVF9TVE9QUEVEX0hPTERJTkdfVVAQCBIXChNWRVJESUNUX0NBTk5PVF9URUxMEAkwAip4CglUcnlSZXN1bHQSGgoWVFJZX1JFU1VMVF9VTlNQRUNJRklFRBAAEhQKEFRSWV9SRVNVTFRfV09SS1MQARIbChdUUllfUkVTVUxUX0RJRF9OT1RfSEVMUBACEhoKFlRSWV9SRVNVTFRfQ0FOTk9UX1RFTEwQAzACMtAGCgxJZGVhc1NlcnZpY2USSQoETGlzdBIfLmRhc2hib2FyZC5pZGVhcy52MS5MaXN0UmVxdWVzdBogLmRhc2hib2FyZC5pZGVhcy52MS5MaXN0UmVzcG9uc2USTwoGQ3JlYXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLkNyZWF0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuQ3JlYXRlUmVzcG9uc2USTwoGVXBkYXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLlVwZGF0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuVXBkYXRlUmVzcG9uc2USTwoGRGVsZXRlEiEuZGFzaGJvYXJkLmlkZWFzLnYxLkRlbGV0ZVJlcXVlc3QaIi5kYXNoYm9hcmQuaWRlYXMudjEuRGVsZXRlUmVzcG9uc2USYQoMTGlzdFNlYXJjaGVzEicuZGFzaGJvYXJkLmlkZWFzLnYxLkxpc3RTZWFyY2hlc1JlcXVlc3QaKC5kYXNoYm9hcmQuaWRlYXMudjEuTGlzdFNlYXJjaGVzUmVzcG9uc2USRgoDR2V0Eh4uZGFzaGJvYXJkLmlkZWFzLnYxLkdldFJlcXVlc3QaHy5kYXNoYm9hcmQuaWRlYXMudjEuR2V0UmVzcG9uc2USSQoEVGVzdBIfLmRhc2hib2FyZC5pZGVhcy52MS5UZXN0UmVxdWVzdBogLmRhc2hib2FyZC5pZGVhcy52MS5UZXN0UmVzcG9uc2USVQoIU3RhcnRUcnkSIy5kYXNoYm9hcmQuaWRlYXMudjEuU3RhcnRUcnlSZXF1ZXN0GiQuZGFzaGJvYXJkLmlkZWFzLnYxLlN0YXJ0VHJ5UmVzcG9uc2USUgoHU3RvcFRyeRIiLmRhc2hib2FyZC5pZGVhcy52MS5TdG9wVHJ5UmVxdWVzdBojLmRhc2hib2FyZC5pZGVhcy52MS5TdG9wVHJ5UmVzcG9uc2USYQoMTGlzdEpvdXJuZXlzEicuZGFzaGJvYXJkLmlkZWFzLnYxLkxpc3RKb3VybmV5c1JlcXVlc3QaKC5kYXNoYm9hcmQuaWRlYXMudjEuTGlzdEpvdXJuZXlzUmVzcG9uc2VCU1pDZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9kYXNoYm9hcmQvaWRlYXMvdjE7aWRlYXN2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_common_v1_filters, file_google_protobuf_timestamp, file_shared_profiles_v1_profiles]);
 
 /**
  * @generated from message dashboard.ideas.v1.ListRequest
@@ -52,6 +52,14 @@ export type ListResponse = Message<"dashboard.ideas.v1.ListResponse"> & {
    * @generated from field: google.protobuf.Timestamp nightly_test_time = 2;
    */
   nightlyTestTime?: Timestamp | undefined;
+
+  /**
+   * Whether this server knows StartTry and StopTry. An older one leaves it out, and the app then shows no button for them. It says
+   * nothing about what the caller may do.
+   *
+   * @generated from field: bool supports_tries = 3;
+   */
+  supportsTries: boolean;
 };
 
 /**
@@ -210,6 +218,93 @@ export const TestResponseSchema: GenMessage<TestResponse> = /*@__PURE__*/
   messageDesc(file_dashboard_ideas_v1_ideas, 9);
 
 /**
+ * @generated from message dashboard.ideas.v1.StartTryRequest
+ */
+export type StartTryRequest = Message<"dashboard.ideas.v1.StartTryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The Try.id of what the caller has seen running for the same outcome with another idea, which ends with this. Empty when
+   * nothing was. When it has ended by now and nothing else runs, the new one begins all the same.
+   *
+   * @generated from field: string replaced_try_id = 2;
+   */
+  replacedTryId: string;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.StartTryRequest.
+ * Use `create(StartTryRequestSchema)` to create a new message.
+ */
+export const StartTryRequestSchema: GenMessage<StartTryRequest> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 10);
+
+/**
+ * @generated from message dashboard.ideas.v1.StartTryResponse
+ */
+export type StartTryResponse = Message<"dashboard.ideas.v1.StartTryResponse"> & {
+  /**
+   * The idea with its new try.
+   *
+   * @generated from field: dashboard.ideas.v1.Idea idea = 1;
+   */
+  idea?: Idea | undefined;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.StartTryResponse.
+ * Use `create(StartTryResponseSchema)` to create a new message.
+ */
+export const StartTryResponseSchema: GenMessage<StartTryResponse> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 11);
+
+/**
+ * @generated from message dashboard.ideas.v1.StopTryRequest
+ */
+export type StopTryRequest = Message<"dashboard.ideas.v1.StopTryRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The try to end: its Try.id.
+   *
+   * @generated from field: string try_id = 2;
+   */
+  tryId: string;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.StopTryRequest.
+ * Use `create(StopTryRequestSchema)` to create a new message.
+ */
+export const StopTryRequestSchema: GenMessage<StopTryRequest> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 12);
+
+/**
+ * @generated from message dashboard.ideas.v1.StopTryResponse
+ */
+export type StopTryResponse = Message<"dashboard.ideas.v1.StopTryResponse"> & {
+  /**
+   * The idea with all its tries.
+   *
+   * @generated from field: dashboard.ideas.v1.Idea idea = 1;
+   */
+  idea?: Idea | undefined;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.StopTryResponse.
+ * Use `create(StopTryResponseSchema)` to create a new message.
+ */
+export const StopTryResponseSchema: GenMessage<StopTryResponse> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 13);
+
+/**
  * @generated from message dashboard.ideas.v1.ListSearchesRequest
  */
 export type ListSearchesRequest = Message<"dashboard.ideas.v1.ListSearchesRequest"> & {
@@ -220,7 +315,7 @@ export type ListSearchesRequest = Message<"dashboard.ideas.v1.ListSearchesReques
  * Use `create(ListSearchesRequestSchema)` to create a new message.
  */
 export const ListSearchesRequestSchema: GenMessage<ListSearchesRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 10);
+  messageDesc(file_dashboard_ideas_v1_ideas, 14);
 
 /**
  * @generated from message dashboard.ideas.v1.ListSearchesResponse
@@ -248,7 +343,7 @@ export type ListSearchesResponse = Message<"dashboard.ideas.v1.ListSearchesRespo
  * Use `create(ListSearchesResponseSchema)` to create a new message.
  */
 export const ListSearchesResponseSchema: GenMessage<ListSearchesResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 11);
+  messageDesc(file_dashboard_ideas_v1_ideas, 15);
 
 /**
  * @generated from message dashboard.ideas.v1.GetRequest
@@ -265,7 +360,7 @@ export type GetRequest = Message<"dashboard.ideas.v1.GetRequest"> & {
  * Use `create(GetRequestSchema)` to create a new message.
  */
 export const GetRequestSchema: GenMessage<GetRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 12);
+  messageDesc(file_dashboard_ideas_v1_ideas, 16);
 
 /**
  * @generated from message dashboard.ideas.v1.GetResponse
@@ -282,13 +377,13 @@ export type GetResponse = Message<"dashboard.ideas.v1.GetResponse"> & {
  * Use `create(GetResponseSchema)` to create a new message.
  */
 export const GetResponseSchema: GenMessage<GetResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 13);
+  messageDesc(file_dashboard_ideas_v1_ideas, 17);
 
 /**
  * Search is what pug tried by itself for an outcome, once a week: the events of a kind, the pages and the buttons that 100
- * arrivals or more did within a year and at most 8 in 10, if somebody still did in the last 30 days that count. It tries nothing
- * that people can't be asked to do: what a site or an app sends by itself, signing in, a dialog's or a cookie banner's buttons,
- * and what went wrong or was undone.
+ * people or more did within a year, in at most 8 in 10 arrivals, if somebody still did in the last 30 days that count. It tries
+ * nothing that people can't be asked to do: what a site or an app sends by itself, signing in, a dialog's or a cookie banner's
+ * buttons, and what went wrong or was undone.
  *
  * @generated from message dashboard.ideas.v1.Search
  */
@@ -372,7 +467,7 @@ export type Search = Message<"dashboard.ideas.v1.Search"> & {
  * Use `create(SearchSchema)` to create a new message.
  */
 export const SearchSchema: GenMessage<Search> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 14);
+  messageDesc(file_dashboard_ideas_v1_ideas, 18);
 
 /**
  * @generated from message dashboard.ideas.v1.ListJourneysRequest
@@ -403,7 +498,7 @@ export type ListJourneysRequest = Message<"dashboard.ideas.v1.ListJourneysReques
  * Use `create(ListJourneysRequestSchema)` to create a new message.
  */
 export const ListJourneysRequestSchema: GenMessage<ListJourneysRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 15);
+  messageDesc(file_dashboard_ideas_v1_ideas, 19);
 
 /**
  * @generated from message dashboard.ideas.v1.ListJourneysResponse
@@ -429,7 +524,7 @@ export type ListJourneysResponse = Message<"dashboard.ideas.v1.ListJourneysRespo
  * Use `create(ListJourneysResponseSchema)` to create a new message.
  */
 export const ListJourneysResponseSchema: GenMessage<ListJourneysResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 16);
+  messageDesc(file_dashboard_ideas_v1_ideas, 20);
 
 /**
  * Journey is how somebody got to an outcome: their first day when it is coming back, and that day until they did it when
@@ -492,7 +587,7 @@ export type Journey = Message<"dashboard.ideas.v1.Journey"> & {
  * Use `create(JourneySchema)` to create a new message.
  */
 export const JourneySchema: GenMessage<Journey> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 17);
+  messageDesc(file_dashboard_ideas_v1_ideas, 21);
 
 /**
  * Arrival is how somebody came.
@@ -537,7 +632,7 @@ export type Arrival = Message<"dashboard.ideas.v1.Arrival"> & {
  * Use `create(ArrivalSchema)` to create a new message.
  */
 export const ArrivalSchema: GenMessage<Arrival> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 18);
+  messageDesc(file_dashboard_ideas_v1_ideas, 22);
 
 /**
  * Step is something that somebody did, once or several times.
@@ -574,7 +669,7 @@ export type Step = Message<"dashboard.ideas.v1.Step"> & {
  * Use `create(StepSchema)` to create a new message.
  */
 export const StepSchema: GenMessage<Step> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 19);
+  messageDesc(file_dashboard_ideas_v1_ideas, 23);
 
 /**
  * An idea says that people who do something reach an outcome more often than others like them. Somebody in the project wrote
@@ -640,6 +735,14 @@ export type Idea = Message<"dashboard.ideas.v1.Idea"> & {
   test?: IdeaTest | undefined;
 
   /**
+   * The project's tries to get more people to do it, the newest first. The one that runs has no end_time. At most one runs for
+   * an outcome.
+   *
+   * @generated from field: repeated dashboard.ideas.v1.Try tries = 9;
+   */
+  tries: Try[];
+
+  /**
    * The project's goals that half or more of those who reached them had done this before, as opening a product before buying
    * one. A goal needs that, whatever it says of this outcome. It comes from the goals' searches, so a new goal is missing until
    * it has had its first one.
@@ -668,7 +771,7 @@ export type Idea = Message<"dashboard.ideas.v1.Idea"> & {
  * Use `create(IdeaSchema)` to create a new message.
  */
 export const IdeaSchema: GenMessage<Idea> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 20);
+  messageDesc(file_dashboard_ideas_v1_ideas, 24);
 
 /**
  * What an idea says that people do more often.
@@ -703,7 +806,7 @@ export type Outcome = Message<"dashboard.ideas.v1.Outcome"> & {
  * Use `create(OutcomeSchema)` to create a new message.
  */
 export const OutcomeSchema: GenMessage<Outcome> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 21);
+  messageDesc(file_dashboard_ideas_v1_ideas, 25);
 
 /**
  * Coming back 7 to 14 days after the first visit. It is tested on new people. Visitors without cookies are left out,
@@ -720,7 +823,7 @@ export type SecondWeekReturn = Message<"dashboard.ideas.v1.SecondWeekReturn"> & 
  * Use `create(SecondWeekReturnSchema)` to create a new message.
  */
 export const SecondWeekReturnSchema: GenMessage<SecondWeekReturn> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 22);
+  messageDesc(file_dashboard_ideas_v1_ideas, 26);
 
 /**
  * Doing an event later on the same day, in the project's reporting time zone. It is tested on visits: one visitor on one
@@ -744,7 +847,7 @@ export type SameDayEvent = Message<"dashboard.ideas.v1.SameDayEvent"> & {
  * Use `create(SameDayEventSchema)` to create a new message.
  */
 export const SameDayEventSchema: GenMessage<SameDayEvent> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 23);
+  messageDesc(file_dashboard_ideas_v1_ideas, 27);
 
 /**
  * What pug found when it last tested an idea.
@@ -867,7 +970,7 @@ export type IdeaTest = Message<"dashboard.ideas.v1.IdeaTest"> & {
  * Use `create(IdeaTestSchema)` to create a new message.
  */
 export const IdeaTestSchema: GenMessage<IdeaTest> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 24);
+  messageDesc(file_dashboard_ideas_v1_ideas, 28);
 
 /**
  * Those who did something beside others like them: people on the same system who came in the same month, and on a
@@ -952,7 +1055,8 @@ export type Comparison = Message<"dashboard.ideas.v1.Comparison"> & {
   /**
    * The others are those who had done as many other things of the same kind by then, such as open another page or start
    * another lesson, instead of those who had been as active in any way. It is so for an event with filters, unless they
-   * leave hardly anybody who did something else of its kind. Unset while the shares are.
+   * leave hardly anybody who did something else of its kind, or it is one that comes by itself, such as a push. Unset
+   * while the shares are.
    *
    * @generated from field: bool others_same_kind = 10;
    */
@@ -971,7 +1075,7 @@ export type Comparison = Message<"dashboard.ideas.v1.Comparison"> & {
  * Use `create(ComparisonSchema)` to create a new message.
  */
 export const ComparisonSchema: GenMessage<Comparison> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 25);
+  messageDesc(file_dashboard_ideas_v1_ideas, 29);
 
 /**
  * One month of a comparison, by when people came.
@@ -1006,7 +1110,7 @@ export type MonthComparison = Message<"dashboard.ideas.v1.MonthComparison"> & {
  * Use `create(MonthComparisonSchema)` to create a new message.
  */
 export const MonthComparisonSchema: GenMessage<MonthComparison> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 26);
+  messageDesc(file_dashboard_ideas_v1_ideas, 30);
 
 /**
  * One third of a comparison.
@@ -1046,7 +1150,7 @@ export type ThirdComparison = Message<"dashboard.ideas.v1.ThirdComparison"> & {
  * Use `create(ThirdComparisonSchema)` to create a new message.
  */
 export const ThirdComparisonSchema: GenMessage<ThirdComparison> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 27);
+  messageDesc(file_dashboard_ideas_v1_ideas, 31);
 
 /**
  * One system of a comparison.
@@ -1075,7 +1179,114 @@ export type SystemComparison = Message<"dashboard.ideas.v1.SystemComparison"> & 
  * Use `create(SystemComparisonSchema)` to create a new message.
  */
 export const SystemComparisonSchema: GenMessage<SystemComparison> = /*@__PURE__*/
-  messageDesc(file_dashboard_ideas_v1_ideas, 28);
+  messageDesc(file_dashboard_ideas_v1_ideas, 32);
+
+/**
+ * A try to get more people to do what an idea says. Pug looks at it every night until it has a result, or somebody ends it.
+ *
+ * @generated from message dashboard.ideas.v1.Try
+ */
+export type Try = Message<"dashboard.ideas.v1.Try"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp start_time = 2;
+   */
+  startTime?: Timestamp | undefined;
+
+  /**
+   * When somebody ended it or began another one for the same outcome. Unset while it runs.
+   *
+   * @generated from field: google.protobuf.Timestamp end_time = 3;
+   */
+  endTime?: Timestamp | undefined;
+
+  /**
+   * Who came in the four weeks before the day on which it began. When what people do was new in them, such as a page, they begin
+   * with it, unless it came on the last of those days.
+   *
+   * @generated from field: dashboard.ideas.v1.TryCount before = 4;
+   */
+  before?: TryCount | undefined;
+
+  /**
+   * Who came since it began.
+   *
+   * @generated from field: dashboard.ideas.v1.TryCount since = 5;
+   */
+  since?: TryCount | undefined;
+
+  /**
+   * More people do it than before: clearly so and by a quarter or more, beside people on the same system and from the same
+   * source. It takes a week and ten people at least. Then it stays until no more of them do it than before.
+   *
+   * @generated from field: bool more_do_it = 6;
+   */
+  moreDoIt: boolean;
+
+  /**
+   * What a test says of those who came since it began, of them alone. It is worked out anew every night.
+   * VERDICT_NEEDS_MORE_PEOPLE at first.
+   *
+   * @generated from field: dashboard.ideas.v1.Verdict verdict = 7;
+   */
+  verdict: Verdict;
+
+  /**
+   * The numbers behind the verdict, without months, thirds and systems. While the verdict is VERDICT_NEEDS_MORE_PEOPLE,
+   * needed_count is how many have to do it until an answer is about as likely as not, and expected_time is about when they will
+   * have, as soon as the try begins. needed_count is unset when pug can't say, and expected_time also when that is more than a
+   * year after the start. While the verdict would end the try but hasn't been there on 14 nights in a row yet, expected_time is
+   * when it will have been, and needed_count is unset. A night on which pug can't look doesn't count, so that day can move on.
+   *
+   * @generated from field: dashboard.ideas.v1.Comparison comparison = 8;
+   */
+  comparison?: Comparison | undefined;
+
+  /**
+   * What came of it. Unset while that is open. Once it is set, nothing but end_time changes any more.
+   *
+   * @generated from field: dashboard.ideas.v1.TryResult result = 9;
+   */
+  result: TryResult;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.Try.
+ * Use `create(TrySchema)` to create a new message.
+ */
+export const TrySchema: GenMessage<Try> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 33);
+
+/**
+ * Who came in a part of a try's time and has had their chance to do it: new people whose first day is over when the outcome is
+ * coming back, and visits when it is an event.
+ *
+ * @generated from message dashboard.ideas.v1.TryCount
+ */
+export type TryCount = Message<"dashboard.ideas.v1.TryCount"> & {
+  /**
+   * @generated from field: int64 arrival_count = 1;
+   */
+  arrivalCount: bigint;
+
+  /**
+   * How many of them did it.
+   *
+   * @generated from field: int64 did_count = 2;
+   */
+  didCount: bigint;
+};
+
+/**
+ * Describes the message dashboard.ideas.v1.TryCount.
+ * Use `create(TryCountSchema)` to create a new message.
+ */
+export const TryCountSchema: GenMessage<TryCount> = /*@__PURE__*/
+  messageDesc(file_dashboard_ideas_v1_ideas, 34);
 
 /**
  * What a test found. "Others like them" is explained at Comparison.
@@ -1161,6 +1372,47 @@ export const VerdictSchema: GenEnum<Verdict> = /*@__PURE__*/
   enumDesc(file_dashboard_ideas_v1_ideas, 0);
 
 /**
+ * What came of a try.
+ *
+ * @generated from enum dashboard.ideas.v1.TryResult
+ */
+export enum TryResult {
+  /**
+   * @generated from enum value: TRY_RESULT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * More people do it, and those who do reach the outcome more often than others like them. A try in which no more people do it
+   * doesn't end that way, since nobody was brought to it.
+   *
+   * @generated from enum value: TRY_RESULT_WORKS = 1;
+   */
+  WORKS = 1,
+
+  /**
+   * Those who do it don't reach the outcome more often than others like them, and pug has said so for two weeks.
+   *
+   * @generated from enum value: TRY_RESULT_DID_NOT_HELP = 2;
+   */
+  DID_NOT_HELP = 2,
+
+  /**
+   * Pug can't tell, and more people won't help: for two weeks it has said VERDICT_CANNOT_TELL, or VERDICT_ALMOST_EVERYBODY,
+   * which leaves nobody to compare with. Or a year is over.
+   *
+   * @generated from enum value: TRY_RESULT_CANNOT_TELL = 3;
+   */
+  CANNOT_TELL = 3,
+}
+
+/**
+ * Describes the enum dashboard.ideas.v1.TryResult.
+ */
+export const TryResultSchema: GenEnum<TryResult> = /*@__PURE__*/
+  enumDesc(file_dashboard_ideas_v1_ideas, 1);
+
+/**
  * IdeasService keeps a project's ideas about why people come back or reach a goal, such as "people who invite a friend
  * on their first day come back in the second week more often", and tests them on what people did. The project comes
  * from the x-project-id header.
@@ -1244,6 +1496,32 @@ export const IdeasService: GenService<{
     methodKind: "unary";
     input: typeof TestRequestSchema;
     output: typeof TestResponseSchema;
+  },
+  /**
+   * StartTry notes that the project tries to get more people to do what an idea says, from now on, such as with a hint on the
+   * first page. Something that pug tried by itself becomes the project's own idea by that, as with Create, and it gets
+   * IDEA_LIMIT_REACHED like Create. While the idea is being tried already, nothing changes. Otherwise the try that runs for the
+   * same outcome ends, and replaced_try_id has to name it: when another one runs, StartTry gets ABORTED with IDEA_TRY_RUNNING. It
+   * counts who did it lately, so it can take most of a minute, and fails with the reasons of an insight query. When it fails,
+   * nothing has begun and nothing has ended.
+   *
+   * @generated from rpc dashboard.ideas.v1.IdeasService.StartTry
+   */
+  startTry: {
+    methodKind: "unary";
+    input: typeof StartTryRequestSchema;
+    output: typeof StartTryResponseSchema;
+  },
+  /**
+   * StopTry ends a try of an idea. What it said so far stays with the idea. When that one has ended already, nothing changes, also
+   * when somebody has begun another one since.
+   *
+   * @generated from rpc dashboard.ideas.v1.IdeasService.StopTry
+   */
+  stopTry: {
+    methodKind: "unary";
+    input: typeof StopTryRequestSchema;
+    output: typeof StopTryResponseSchema;
   },
   /**
    * ListJourneys returns a few people who got to an outcome, each with what they did on the way there, for a project that

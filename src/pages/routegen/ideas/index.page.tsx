@@ -97,6 +97,7 @@ const Ideas = ({
   goals: read,
   given,
   canWrite,
+  canTry,
   nightly,
   searching,
   now,
@@ -113,6 +114,8 @@ const Ideas = ({
   // The event that a chart or a listed event led here with.
   given?: EventFilter
   canWrite: boolean
+  // Whether pug can say what comes of it when somebody tries one.
+  canTry: boolean
   nightly: boolean
   // Whether pug looks for some by itself.
   searching: boolean
@@ -138,9 +141,10 @@ const Ideas = ({
   const [start] = useState(opening?.key)
 
   // Names can stand below what is large, and a button that was pressed can be gone with it.
+  const focusLarge = () => line.current?.focus()
   const goToLarge = (change: () => void) => {
     flushSync(change)
-    line.current?.focus()
+    focusLarge()
   }
 
   // What an idea is about can't be its own result.
@@ -168,8 +172,9 @@ const Ideas = ({
   const aim = linked?.aim ?? choices.find(({ key }) => key === (extra?.key ?? start)) ?? choices[0]
 
   const piles = pilesOf(aim, aims)
-  const things = [...piles.worth, ...piles.notWorth, ...piles.open]
-  const large = things.find(({ idea }) => idea.id === linked?.id) ?? piles.worth.at(0)
+  const { trying, worth, notWorth, open, tried } = piles
+  const things = [...(trying ? [trying] : []), ...worth, ...notWorth, ...open, ...tried]
+  const large = things.find(({ idea }) => idea.id === linked?.id) ?? trying ?? worth.at(0)
   const isShownOpen = isOpen && !!linked
   const people = peopleOf(aim)
   // Pug shows nobody who came without cookies.
@@ -181,7 +186,7 @@ const Ideas = ({
   // When pug can say more stands beside everything where it looks by itself, or the lists would move up once somebody
   // opens one of them.
   const isEarly = isTooEarly(aim.ideas) && (!!aim.search || (showsPeople && things.length > 0))
-  const saysWhen = piles.worth.length === 0 && !isCookieless && (isEarly || isToBeSearched(aim, searching))
+  const saysWhen = !trying && worth.length === 0 && !isCookieless && (isEarly || isToBeSearched(aim, searching))
   // What closing the form leads to. Where that has nothing to show it would only open again.
   const behind = known.includes(aim) ? aim : (known.find(({ key }) => key === start) ?? known.at(0))
   const isBehind = !!behind && (behind.ideas.length > 0 || !!peopleOf(behind)?.journeys?.length)
@@ -250,7 +255,7 @@ const Ideas = ({
         key={large.idea.id}
         thing={large}
         aim={aim}
-        isFirst={large === piles.worth[0]}
+        isFirst={!trying && large === worth[0]}
         // By its event, since a goal keeps its id when another event takes its place.
         goalId={read ? large.goal?.id : large.idea.goalId}
         isOpen={isShownOpen}
@@ -259,11 +264,14 @@ const Ideas = ({
           showInAddress(large.idea.id, !isShownOpen)
         }}
         isToldBeside={saysWhen}
+        rival={trying === large ? undefined : trying}
+        canTry={canTry}
         nightly={nightly}
         now={now}
         heading={heading}
         goToLarge={goToLarge}
-        onDeleted={() =>
+        focusLarge={focusLarge}
+        goOn={() =>
           goToLarge(() => {
             setPicked({ event: aim.event })
             showInAddress()
@@ -427,6 +435,8 @@ const ProjectIdeas = () => {
   }
 
   const now = new Date()
+  // Nobody but that job ever says what came of trying something.
+  const nightly = isRecent(found?.nightlyTest, now)
   const isMissing = !!found && !found.available
   const isEmpty = isReady && !opening && !canWrite
   const centerEmpty = isEmpty && !found?.failed && !tried?.failed && !isMissing
@@ -459,7 +469,8 @@ const ProjectIdeas = () => {
             goals={goals ?? undefined}
             given={given}
             canWrite={canWrite}
-            nightly={isRecent(found?.nightlyTest, now)}
+            canTry={nightly && !!found?.canTry}
+            nightly={nightly}
             searching={searching}
             now={now}
           />

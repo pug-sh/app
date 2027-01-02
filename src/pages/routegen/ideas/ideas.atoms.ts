@@ -19,6 +19,8 @@ interface ProjectIdeas {
   // When the server's job that tests ideas, each project's in its own night, began its last run that worked, or null when
   // none has. It says whether ideas are tested at night at all, and not when one of them was: that is in its own test.
   nightlyTest: Date | null
+  // Whether the server can note that somebody tries one. An older one can't.
+  canTry: boolean
   // Whether the server knows ideas. One of another origin that doesn't fails the CORS preflight, and reads as failed.
   available: boolean
   // Whether the last request for them failed. The ones from before it stay.
@@ -28,6 +30,8 @@ interface ProjectIdeas {
 const resultAtom = atom<ProjectIdeas | null>(null)
 // Bumped by every load, so an answer asked for earlier can't land over a later one.
 const generationAtom = atom(0)
+// The last load. Whoever waits for an earlier one waits for this one, since the answer to theirs isn't taken in.
+const lastLoadAtom = atom<Promise<void>>(Promise.resolve())
 
 // Paired with their project, so the next one never shows the last one's.
 export const ideasAtom = atom(get => {
@@ -35,31 +39,39 @@ export const ideasAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
-export const loadIdeasAtom = atom(null, async (get, set) => {
-  const projectId = get(activeProjectAtom)?.id
-  if (!projectId) return
-
+const readIdeasAtom = atom(null, async (get, set, projectId: string) => {
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
   try {
-    const { ideas, nightlyTestTime } = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
-    if (get(generationAtom) !== generation) return
-    set(resultAtom, { projectId, ideas, nightlyTest: tsToDate(nightlyTestTime), available: true, failed: false })
+    const answer = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
+    if (get(generationAtom) !== generation) return get(lastLoadAtom)
+    const { ideas, supportsTries: canTry } = answer
+    const nightlyTest = tsToDate(answer.nightlyTestTime)
+    set(resultAtom, { projectId, ideas, nightlyTest, canTry, available: true, failed: false })
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the ideas failed', err)
-    if (get(generationAtom) !== generation) return
-    const { ideas = null, nightlyTest = null } = leftOf(get(resultAtom), projectId, err) ?? {}
-    set(resultAtom, { projectId, ideas, nightlyTest, available, failed: available })
+    if (get(generationAtom) !== generation) return get(lastLoadAtom)
+    const { ideas = null, nightlyTest = null, canTry = false } = leftOf(get(resultAtom), projectId, err) ?? {}
+    set(resultAtom, { projectId, ideas, nightlyTest, canTry, available, failed: available })
   }
 })
 
-// The project a request goes to. Another can be open by the time that it answers, or that the next one goes out.
-const projectAtom = atom(get => ({ id: get(activeProjectAtom)?.id, headers: get(projectHeaderAtom) }))
-type InProject = ExtractAtomValue<typeof projectAtom>
+/** Reads the list. Whoever waits for it has the newest one then, also where that was asked for later. */
+export const loadIdeasAtom = atom(null, (get, set) => {
+  const projectId = get(activeProjectAtom)?.id
+  if (!projectId) return undefined
+  const loading = set(readIdeasAtom, projectId)
+  set(lastLoadAtom, loading)
+  return loading
+})
 
-// Takes in what a request changed, and reads the list again behind it, which can be waited for.
-const changeIdeasAtom = atom(
+/** The project a request goes to. Another can be open by the time that it answers, or that the next one goes out. */
+export const projectAtom = atom(get => ({ id: get(activeProjectAtom)?.id, headers: get(projectHeaderAtom) }))
+export type InProject = ExtractAtomValue<typeof projectAtom>
+
+/** Takes in what a request changed, and reads the list again behind it, which can be waited for. */
+export const changeIdeasAtom = atom(
   null,
   (get, set, project: InProject, change: (ideas: Idea[]) => Idea[] = ideas => ideas) => {
     if (get(activeProjectAtom)?.id !== project.id) return
@@ -70,10 +82,11 @@ const changeIdeasAtom = atom(
   },
 )
 
-// Takes over the one field that an answer is about. It holds the whole idea as it was stored when that was asked for,
-// and the answer to something else can have come in since. Only in its place, since the idea can have been deleted
-// meanwhile.
-const takeOver =
+/**
+ * Takes over the one field that an answer is about. It holds the whole idea as it was stored when that was asked for, and
+ * the answer to something else can have come in since. Only in its place, since the idea can have been deleted meanwhile.
+ */
+export const takeOver =
   <Field extends 'displayName' | 'test'>(field: Field, answer?: Idea) =>
   (ideas: Idea[]) =>
     ideas.map(each => {

@@ -5,6 +5,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
 import { at, comparison, idea, reaching, SHARES, test } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
 import { speak } from '@/test/speak'
 import { Sentences } from './sentences'
 import { shareFormat } from './shares'
@@ -381,6 +382,20 @@ it.each([
     expect(text).toMatch(shortDay)
     expect(text).not.toContain('..')
   }
+})
+
+// They all have as many decimals as the rarest needs, which another sentence can bring.
+it('has its shares as the others are written by now, also on a page that a browser has translated', () => {
+  const told = idea({ test: test(Verdict.HOLDS_UP, { comparison: comparison(SHARES) }) })
+  const beside = (...shares: number[]) => (
+    <Sentences idea={told} format={shareFormat(0.34, 0.27, ...shares)} now={NOW} />
+  )
+  const { container, rerender } = render(beside())
+  translatePage(container)
+  rerender(beside(0.021))
+  expect(container.querySelector('p')?.textContent).toBe(
+    'Of those who did this, 34.0% came back. Of others like them, 27.0% did.',
+  )
 })
 
 // A full stop there is as wide as a letter and brings its own space.

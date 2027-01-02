@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { Flag } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Idea, MonthComparison } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { Idea, MonthComparison, Try } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { Can, useCan } from '@/auth/can'
 import BusyLabel from '@/components/busy-label'
@@ -26,10 +26,11 @@ import { type Aim, triedFor } from './aims'
 import { IdeaLinks } from './idea-links'
 import { deleteIdeaAtom, renameIdeaAtom, type TestRun, testIdeaAtom } from './ideas.atoms'
 import { HowFew, MissedNights, missesNights } from './no-answer'
-import { Sentences } from './sentences'
+import { Sentences, SinceTried } from './sentences'
 import { ReplaceGoal, SetAsGoal } from './set-as-goal'
 import { shareFormat } from './shares'
 import { RawEvent, ResultName } from './thing-name'
+import { Counted, EarlierTries } from './trying'
 import { useIsHere } from './use-is-here'
 import { allSharesOf, DAY_MS, isEarly, monthsOf, sharesOf } from './verdicts'
 
@@ -306,6 +307,7 @@ export const Details = ({
   goal,
   goalId,
   isFound,
+  attempt,
   failure,
   canSet,
   run,
@@ -321,6 +323,8 @@ export const Details = ({
   goalId?: string
   // Whether pug tried it by itself. Nobody can rename, delete or test it then.
   isFound: boolean
+  // The try that stands above with what came of it.
+  attempt?: Try
   // Says that some of it couldn't be read.
   failure?: ReactNode
   // Whether it is worth having as a goal.
@@ -358,27 +362,36 @@ export const Details = ({
   const isCounted = !!test && !!sharesOf(idea).now && !isEarly(test)
   const all = isCounted ? Number(test.reachedCount) / Number(test.arrivalCount) : undefined
   // One way of writing for every share, since they are there to be compared.
-  const format = shareFormat(...allSharesOf(idea), ...(all === undefined ? [] : [all]))
+  const format = shareFormat(...allSharesOf(idea, attempt), ...(all === undefined ? [] : [all]))
   const offersGoal = !goalId && canSet && can('create', 'goal')
+  // A new test moves nothing on that somebody is trying, and how old the last one is doesn't matter then.
+  const offersTest = !isUntested && !isFound && (!attempt || !!attempt.endTime)
 
   return (
     <div className={cn(DETAILS, 'text-sm text-pretty')}>
       {failure}
-      {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
-      <div key={String(test?.testTime?.seconds)} className="space-y-2.5 empty:hidden">
-        <Sentences idea={idea} result={result} format={format} now={now} />
+      {/* Keyed by the test and by how shares are written, since a page translator keeps the numbers of before. */}
+      <div key={`${test?.testTime?.seconds} ${format(0)}`} className="space-y-2.5 empty:hidden">
+        {attempt && (
+          <>
+            <Counted attempt={attempt} isReturn={!aim.event} />
+            <SinceTried idea={idea} attempt={attempt} format={format} result={result} />
+          </>
+        )}
+        <Sentences idea={idea} attempt={attempt} result={result} format={format} now={now} />
         <p className="text-muted-foreground empty:hidden">
           <Everybody idea={idea} share={all === undefined ? undefined : format(all)} result={result} />
         </p>
         {isFound && <p className="text-muted-foreground">{triedWith(triedFor(aim) - 1)}</p>}
       </div>
       {months.length > 0 && <Months months={months} format={format} now={now} />}
-      {!isUntested && !isFound && (
+      <EarlierTries tries={idea.tries.filter(({ id }) => id !== attempt?.id)} />
+      {offersTest && (
         <Can action="update" resource="idea">
           <TestAgain idea={idea} run={run} nightly={nightly} now={now} />
         </Can>
       )}
-      {!isUntested && !isFound && missesNights([idea], nightly, now) && (
+      {offersTest && missesNights([idea], nightly, now) && (
         <p className="text-muted-foreground">
           <MissedNights />
         </p>

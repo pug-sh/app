@@ -1,15 +1,17 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, IdeaSchema, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { CreateResponseSchema, UpdateResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { pageEvent } from '@/test/goal-events'
 import { CALL, goal, HEADERS, have, held, inAcme, PAID, PRICING } from '@/test/goals'
 import { goalsRPC } from '@/test/goals-rpc'
 import {
+  at,
+  attempt,
   EXPORTED,
   haveIdeas,
   INVITED,
@@ -74,6 +76,29 @@ it('is offered only for what holds up, to who may set goals', async () => {
     cleanup()
   }
   expect(offered).toEqual(['i1'])
+})
+
+// Those who do something by themselves can come back more often, and those who were brought to it not.
+it('is not offered once trying it did not help', async () => {
+  const offered = []
+  for (const endTime of [undefined, at('2026-09-15')]) {
+    for (const result of [TryResult.UNSPECIFIED, TryResult.WORKS, TryResult.CANNOT_TELL, TryResult.DID_NOT_HELP]) {
+      const tried = clone(IdeaSchema, INVITED)
+      tried.tries = [attempt({ result, endTime })]
+      haveIdeas(tried)
+      await mount()
+      if (canSet()) offered.push(`${TryResult[result]}${endTime ? ', ended' : ''}`)
+      cleanup()
+    }
+  }
+  expect(offered).toEqual([
+    'UNSPECIFIED',
+    'WORKS',
+    'CANNOT_TELL',
+    'UNSPECIFIED, ended',
+    'WORKS, ended',
+    'CANNOT_TELL, ended',
+  ])
 })
 
 it('is not offered to who may only look', async () => {
