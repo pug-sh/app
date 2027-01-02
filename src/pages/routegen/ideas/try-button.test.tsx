@@ -126,12 +126,16 @@ describe("I'm trying this", () => {
     await press("I'm trying this")
     expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'w' }, expect.anything())
     expect(ideasRPC.list).not.toHaveBeenCalled()
-    expect(note()).toBe('This can take up to a minute.')
-    expect(pressed.getAttribute('aria-disabled')).toBe('true')
-    expect(lines()[0]).toBe('Try this next: get more new visitors to do this')
-
-    haveThese(withTries(WISH, NOW), INVITED)
-    await answer.land(started(withTries(WISH, NOW)))
+    const list = held()
+    ideasRPC.list.mockReturnValueOnce(list.call)
+    // Until the list says what runs.
+    for (const next of [() => {}, () => answer.land(started(withTries(WISH, NOW)))]) {
+      await next()
+      expect(note()).toBe('This can take up to a minute.')
+      expect(pressed.getAttribute('aria-disabled')).toBe('true')
+      expect(lines()[0]).toBe('Try this next: get more new visitors to do this')
+    }
+    await list.land(ideasAnswer([withTries(WISH, NOW), INVITED], { supportsTries: true }))
     expect(lines().slice(0, 3)).toEqual([
       "From today on, you're trying to get more people to do this",
       'Save something to the wishlist',
@@ -141,6 +145,22 @@ describe("I'm trying this", () => {
     expect(document.activeElement).toBe(pressed)
     expect(note()).toBeUndefined()
     expect(namesIn('Try next')).toEqual(['Friend invited'])
+  })
+
+  it('is there again where it has begun and only the list fails', async () => {
+    haveThese(WISH, INVITED)
+    await mount()
+    ideasRPC.startTry.mockResolvedValue(started(withTries(WISH, NOW)))
+    ideasRPC.list.mockRejectedValueOnce(DOWN)
+    await press("I'm trying this")
+    expect(screen.getByText("Couldn't load the ideas")).toBeTruthy()
+    expect(offered()).toBe("I'm trying this")
+    expect(button("I'm trying this").getAttribute('aria-disabled')).not.toBe('true')
+    expect(note()).toBeUndefined()
+
+    haveThese(withTries(WISH, NOW), INVITED)
+    await press('Retry')
+    expect(offered()).toBe('Stop trying this')
   })
 
   it('makes an idea of what Pug found, which keeps its place', async () => {
@@ -586,6 +606,23 @@ describe('Done, show me the next one', () => {
     expect(large().textContent).toBe('Save something to the wishlist')
     expect(note()).toBe("Somebody began this anew on Sep 12, so it's still running.")
     // What runs would stand large again after going on, too.
+    expect(document.activeElement).toBe(button('Stop trying this'))
+    expect(address()).toBe('?idea=w')
+  })
+
+  // The answer is from before that, and says that it is over.
+  it('stays too where the page knew that before the answer', async () => {
+    const over = ended(WORKS, '2026-09-11')
+    haveThese(withTries(WISH, WORKS), INVITED)
+    const store = await mount()
+    const answer = held()
+    ideasRPC.stopTry.mockReturnValue(answer.call)
+    await press('Done, show me the next one')
+    haveThese(withTries(WISH, attempt({ id: 'anew', startTime: at('2026-09-12') }), over), INVITED)
+    await act(async () => store.set(loadIdeasAtom))
+    await answer.land(stopped(withTries(WISH, over)))
+    await settle()
+    expect(note()).toBe("Somebody began this anew on Sep 12, so it's still running.")
     expect(document.activeElement).toBe(button('Stop trying this'))
     expect(address()).toBe('?idea=w')
   })

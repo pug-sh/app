@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type Try, TryResult } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent } from '@/test/goal-events'
 import { at, attempt, BACK, idea, reaching } from '@/test/ideas'
-import { countsOf, lastResult, runningFor, runningTry, turnsFor, turnsOf } from './tries'
+import { countsOf, lastResult, runningFor, runningTry, turnsFor } from './tries'
 
 describe('the try that counts', () => {
   const endTime = at('2026-09-10')
@@ -49,7 +49,10 @@ describe('how often one was begun or ended', () => {
   const CALL = reaching(buttonEvent('Book a call'))
 
   it('goes up with each of both', () => {
-    const turns = [[], [RUNS], [OVER], [RUNS, OVER], [OVER, OVER]].map(tries => turnsOf(idea({ id: 'a', tries })))
+    const turns = [[], [RUNS], [OVER], [RUNS, OVER], [OVER, OVER]].map(tries => {
+      const tried = idea({ id: 'a', tries })
+      return turnsFor(tried, [tried])
+    })
     expect(turns).toEqual([0, 1, 2, 3, 4])
   })
 

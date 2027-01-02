@@ -22,14 +22,13 @@ export const runningFor = (idea: Idea, ideas: Idea[]) =>
   })[0]
 
 /**
- * How often somebody has begun to try an idea or ended that. It only ever goes up, so of two answers about an idea, the
- * one with more is the newer one.
+ * How often somebody has begun to try something for the same result as an idea, or ended that. While it stays the same,
+ * so does what runs for it.
  */
-export const turnsOf = ({ tries }: Idea) => tries.reduce((turns, { endTime }) => turns + (endTime ? 2 : 1), 0)
-
-/** The same of everything for the same result. What runs for that can't have changed while this hasn't. */
 export const turnsFor = (idea: Idea, ideas: Idea[]) =>
-  ideas.reduce((turns, each) => turns + (resultOf(each) === resultOf(idea) ? turnsOf(each) : 0), 0)
+  ideas
+    .flatMap(each => (resultOf(each) === resultOf(idea) ? each.tries : []))
+    .reduce((turns, { endTime }) => turns + (endTime ? 2 : 1), 0)
 
 // Below it, so many of a hundred would be made up.
 const ENOUGH = 100n

@@ -30,6 +30,8 @@ interface ProjectIdeas {
 const resultAtom = atom<ProjectIdeas | null>(null)
 // Bumped by every load, so an answer asked for earlier can't land over a later one.
 const generationAtom = atom(0)
+// The last load. Whoever waits for an earlier one waits for this one, since the answer to theirs isn't taken in.
+const lastLoadAtom = atom<Promise<void>>(Promise.resolve())
 
 // Paired with their project, so the next one never shows the last one's.
 export const ideasAtom = atom(get => {
@@ -37,25 +39,31 @@ export const ideasAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
-export const loadIdeasAtom = atom(null, async (get, set) => {
-  const projectId = get(activeProjectAtom)?.id
-  if (!projectId) return
-
+const readIdeasAtom = atom(null, async (get, set, projectId: string) => {
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
   try {
     const answer = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
-    if (get(generationAtom) !== generation) return
+    if (get(generationAtom) !== generation) return get(lastLoadAtom)
     const { ideas, supportsTries: canTry } = answer
     const nightlyTest = tsToDate(answer.nightlyTestTime)
     set(resultAtom, { projectId, ideas, nightlyTest, canTry, available: true, failed: false })
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the ideas failed', err)
-    if (get(generationAtom) !== generation) return
+    if (get(generationAtom) !== generation) return get(lastLoadAtom)
     const { ideas = null, nightlyTest = null, canTry = false } = leftOf(get(resultAtom), projectId, err) ?? {}
     set(resultAtom, { projectId, ideas, nightlyTest, canTry, available, failed: available })
   }
+})
+
+/** Reads the list. Whoever waits for it has the newest one then, also where that was asked for later. */
+export const loadIdeasAtom = atom(null, (get, set) => {
+  const projectId = get(activeProjectAtom)?.id
+  if (!projectId) return undefined
+  const loading = set(readIdeasAtom, projectId)
+  set(lastLoadAtom, loading)
+  return loading
 })
 
 /** The project a request goes to. Another can be open by the time that it answers, or that the next one goes out. */
@@ -79,7 +87,7 @@ export const changeIdeasAtom = atom(
  * the answer to something else can have come in since. Only in its place, since the idea can have been deleted meanwhile.
  */
 export const takeOver =
-  <Field extends 'displayName' | 'test' | 'tries'>(field: Field, answer?: Idea) =>
+  <Field extends 'displayName' | 'test'>(field: Field, answer?: Idea) =>
   (ideas: Idea[]) =>
     ideas.map(each => {
       if (each.id !== answer?.id) return each

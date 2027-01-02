@@ -1,12 +1,11 @@
-import { clone } from '@bufbuild/protobuf'
 import { atom, type Getter } from 'jotai'
 import { trackFeature } from '@/analytics/pug'
-import { type Idea, IdeaSchema, type Try, TryResult } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, type Try, TryResult } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { ideasRPCAtom } from '@/api/rpc'
 import { errorReason } from '@/lib/rpc-error'
-import { changeIdeasAtom, type InProject, ideasAtom, projectAtom, takeOver } from './ideas.atoms'
+import { changeIdeasAtom, type InProject, ideasAtom, projectAtom } from './ideas.atoms'
 import { forgetFindAtom } from './searches.atoms'
-import { runningFor, runningTry, turnsFor, turnsOf } from './tries'
+import { runningFor, turnsFor } from './tries'
 
 /** What a press came to that begins a try or ends one. `turns` is how often that had happened for the same by then. */
 export type Press =
@@ -20,7 +19,7 @@ export type Press =
 const resultsAtom = atom<ReadonlyMap<string, Press>>(new Map())
 export const pressesAtom = atom(get => get(resultsAtom))
 
-/** Whether the server hasn't answered a press yet. */
+/** Whether nobody knows yet what a press came to. */
 export const isBusy = (press?: Press) => press?.is === 'starting' || press?.is === 'stopping'
 
 /** What the last press on an idea came to, unless something was begun or ended for the same since. */
@@ -51,36 +50,12 @@ const failAtom = atom(null, (_get, set, id: string, project: InProject, error: u
 // A project's ideas as the page has them, and none once another project is open.
 const ideasIn = (get: Getter, { id }: InProject) => (get(projectAtom).id === id && get(ideasAtom)?.ideas) || []
 
-// Whether a list that was asked for later came in before an answer, and knows what became of a try since.
-const isBehind = (answer: Idea, ideas: Idea[]) =>
-  ideas.some(each => each.id === answer.id && turnsOf(each) > turnsOf(answer))
-
-const ended = (stopped?: Idea) => (ideas: Idea[]) =>
-  stopped && isBehind(stopped, ideas) ? ideas : takeOver('tries', stopped)(ideas)
-
-// What there is until the list comes again: this one runs, and nothing else for the same.
-const begun = (started: Idea) => (ideas: Idea[]) => {
-  if (isBehind(started, ideas)) return ideas
-  const end = runningTry(started)?.startTime
-  const all = ideas.map(each => {
-    if (each.id === started.id || !runningFor(started, [each])) return each
-    const idea = clone(IdeaSchema, each)
-    for (const attempt of idea.tries) attempt.endTime ??= end
-    return idea
-  })
-  // What pug had found is the project's own from now on.
-  return all.some(({ id }) => id === started.id) ? takeOver('tries', started)(all) : [started, ...all]
-}
-
-// Nothing has begun, since another one runs than the page shows. The list says which.
-const beLateAtom = atom(null, async (get, set, idea: Idea, project: InProject, error: unknown) => {
+// What runs for the same after a press, by a list asked for once there is an answer. The answer itself can't say: it is
+// about one idea, and from before whatever a colleague has done since.
+const findRunningAtom = atom(null, async (get, set, idea: Idea, project: InProject) => {
   await set(changeIdeasAtom, project)
   const ideas = ideasIn(get, project)
-  const turns = turnsFor(idea, ideas)
-  const running = runningFor(idea, ideas)?.idea
-  const press: Press = running ? { is: 'late', turns } : { is: 'failed', error, turns }
-  // By now it can be this very one, and then there is nothing to say.
-  set(settleAtom, idea.id, running?.id === idea.id ? undefined : press)
+  return { running: runningFor(idea, ideas), turns: turnsFor(idea, ideas) }
 })
 
 /**
@@ -88,23 +63,33 @@ const beLateAtom = atom(null, async (get, set, idea: Idea, project: InProject, e
  * id, or none, as the page shows it: a colleague can have begun another since, whose weeks of counting would be over.
  * Then the server refuses.
  */
-export const startTryAtom = atom(null, async (get, set, idea: Idea, running?: string) => {
+export const startTryAtom = atom(null, async (get, set, idea: Idea, shown?: string) => {
   const { id } = idea
   if (isBusy(get(resultsAtom).get(id))) return
   const project = get(projectAtom)
-  const turns = turnsFor(idea, ideasIn(get, project))
+  const before = turnsFor(idea, ideasIn(get, project))
   set(settleAtom, id, { is: 'starting' })
+  let refusal: unknown
   try {
-    const request = { id, replacedTryId: running }
-    const { idea: started } = await get(ideasRPCAtom).startTry(request, { headers: project.headers })
+    await get(ideasRPCAtom).startTry({ id, replacedTryId: shown }, { headers: project.headers })
     trackFeature({ featureId: 'ideas.try', featureName: 'Try an idea' })
-    set(settleAtom, id)
-    set(changeIdeasAtom, project, started && begun(started))
   } catch (err) {
     console.error('Beginning to try an idea failed', err)
-    if (errorReason(err) === 'IDEA_TRY_RUNNING') await set(beLateAtom, idea, project, err)
-    else set(failAtom, id, project, err, turns)
+    if (errorReason(err) !== 'IDEA_TRY_RUNNING') {
+      set(failAtom, id, project, err, before)
+      return
+    }
+    refusal = err
   }
+
+  const { running, turns } = await set(findRunningAtom, idea, project)
+  let press: Press | undefined
+  if (running?.idea.id !== id) {
+    // The one that the page showed is still there where the list couldn't be read.
+    if (running && running.attempt.id !== shown) press = { is: 'late', turns }
+    else if (refusal) press = { is: 'failed', error: refusal, turns }
+  }
+  set(settleAtom, id, press)
 })
 
 /** Ends a try, and says whether nothing of the idea runs any more. Its answer stays, if it had one. */
@@ -112,24 +97,25 @@ export const stopTryAtom = atom(null, async (get, set, idea: Idea, attempt: Try)
   const { id } = idea
   if (isBusy(get(resultsAtom).get(id))) return false
   const project = get(projectAtom)
-  const turns = turnsFor(idea, ideasIn(get, project))
+  const before = turnsFor(idea, ideasIn(get, project))
   set(settleAtom, id, { is: 'stopping' })
   try {
-    const request = { id, tryId: attempt.id }
-    const { idea: stopped } = await get(ideasRPCAtom).stopTry(request, { headers: project.headers })
+    await get(ideasRPCAtom).stopTry({ id, tryId: attempt.id }, { headers: project.headers })
     if (attempt.result === TryResult.UNSPECIFIED) {
       trackFeature({ featureId: 'ideas.stop_try', featureName: 'Stop trying an idea' })
     } else {
       trackFeature({ featureId: 'ideas.finish_try', featureName: 'Finish trying an idea' })
     }
-    set(changeIdeasAtom, project, ended(stopped))
-    // A colleague can have stopped this one, and begun it anew.
-    const isAnew = !!stopped && !!runningTry(stopped)
-    set(settleAtom, id, isAnew ? { is: 'late', turns: turnsFor(idea, ideasIn(get, project)) } : undefined)
-    return !isAnew
   } catch (err) {
     console.error('Ending a try failed', err)
-    set(failAtom, id, project, err, turns)
+    set(failAtom, id, project, err, before)
     return false
   }
+
+  const { running, turns } = await set(findRunningAtom, idea, project)
+  const isRunning = running?.idea.id === id
+  // A colleague can have stopped this one, and begun it anew.
+  const isAnew = isRunning && running.attempt.id !== attempt.id
+  set(settleAtom, id, isAnew ? { is: 'late', turns } : undefined)
+  return !isRunning
 })

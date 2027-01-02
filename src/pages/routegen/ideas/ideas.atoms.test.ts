@@ -81,6 +81,13 @@ describe('the list', () => {
     expect(store.get(ideasAtom)).toBeNull()
   })
 
+  it('is not asked for before there is a project', async () => {
+    const store = inAcme()
+    store.set(activeProjectAtom, null)
+    await store.set(loadIdeasAtom)
+    expect(ideasRPC.list).not.toHaveBeenCalled()
+  })
+
   it('never lands in the project opened after it was asked for', async () => {
     const list = held()
     ideasRPC.list.mockReturnValueOnce(list.call)
@@ -94,6 +101,25 @@ describe('the list', () => {
     await loading
 
     expect(store.get(ideasAtom)).toMatchObject({ projectId: 'p2' })
+    expect(ids(store)).toEqual(['i2'])
+  })
+
+  // Whoever waits goes by what is there then, and the answer to an earlier one is dropped.
+  it.each<[string, (first: ReturnType<typeof held>) => Promise<unknown>]>([
+    ['has an answer', first => first.land(ideasAnswer([INVITED]))],
+    ['fails', first => first.fail(new ConnectError('down', Code.Unavailable))],
+  ])('is waited for to the last where an earlier one %s', async (_, answer) => {
+    const store = await loaded(INVITED)
+    const [first, last] = [held(), held()]
+    ideasRPC.list.mockReturnValueOnce(first.call).mockReturnValueOnce(last.call)
+    const isOver = vi.fn()
+    const waiting = Promise.resolve(store.set(loadIdeasAtom)).then(isOver)
+    void store.set(loadIdeasAtom)
+    await answer(first)
+    expect(isOver).not.toHaveBeenCalled()
+
+    await last.land(ideasAnswer([EXPORTED]))
+    await waiting
     expect(ids(store)).toEqual(['i2'])
   })
 
