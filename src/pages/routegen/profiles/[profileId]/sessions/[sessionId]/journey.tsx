@@ -7,14 +7,17 @@ import type { CardHero } from '@/components/event-cards/heroes'
 import { EventPeek } from '@/components/event-cards/peek'
 import { propertiesCard } from '@/components/event-cards/sections'
 import { InlineEventProps } from '@/components/inline-event-props'
+import { PassiveWord } from '@/components/passive-word'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDuration, replayClock } from '@/lib/duration'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { withoutPassiveMark } from '@/lib/passive-events'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
+import { AssistantName } from '../../_assistant'
 import type { Step } from './fold'
 import type { Chapter, Row, WayIn } from './story'
 
@@ -56,7 +59,9 @@ const WayInLines = ({ wayIn: { channel, source, campaign } }: { wayIn: WayIn }) 
   </>
 )
 
-const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) => {
+type Assistant = { name: string }
+
+const ChapterRow = ({ number, chapter, assistant }: { number: number; chapter: Chapter; assistant?: Assistant }) => {
   const [showAll, setShowAll] = useState(false)
   const { from } = chapter
   const duration = chapter.duration !== undefined && formatDuration(chapter.duration)
@@ -79,6 +84,8 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
             )}
             {chapter.hero ? (
               <Drawing hero={chapter.hero} accent={accent} />
+            ) : assistant ? (
+              <AssistantName name={assistant.name} className="pt-0.5 text-sm" />
             ) : (
               <p className="pt-0.5 text-sm text-muted-foreground">
                 <Trans>No page or screen recorded</Trans>
@@ -107,17 +114,19 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
   )
 }
 
-// A point on the rail between chapters: an install, the first open, a notification tapped to come in, or a session
-// that ends with the app away.
+// A point on the rail between chapters: an install, the first open, a notification tapped to come in, a passive event
+// with no page open, or a session that ends with the app away.
 const MarkerRow = ({
   at,
   kind,
   hero,
+  passive,
   children,
 }: {
   at: number
   kind: string
   hero?: CardHero
+  passive?: boolean
   children?: ReactNode
 }) => {
   const accent = getSeriesColor(kind).dot
@@ -131,6 +140,7 @@ const MarkerRow = ({
           <Lead>{hero ? <Drawing hero={hero} accent={accent} /> : <KindBadge kind={kind} />}</Lead>
           <Meta>
             <Clock at={at} />
+            {passive && <PassiveWord />}
           </Meta>
         </div>
         {children}
@@ -232,6 +242,11 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
           <Trans>Opened in a new tab</Trans>
         </p>
       )}
+      {event.passive && (
+        <p className="mt-1">
+          <PassiveWord />
+        </p>
+      )}
       {hero && (
         <div className="mt-2.5">
           <Drawing hero={hero} accent={accent} />
@@ -243,7 +258,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
         </div>
       )}
       <span className="absolute right-1.5 bottom-1.5 print:hidden">
-        <EventPeek event={event} />
+        <EventPeek event={withoutPassiveMark(event)} />
       </span>
     </div>
   )
@@ -352,7 +367,7 @@ export const JourneySkeleton = () => (
 
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
-export const JourneyView = ({ rows }: { rows: Row[] }) => {
+export const JourneyView = ({ rows, assistant }: { rows: Row[]; assistant?: Assistant }) => {
   const [batches, setBatches] = useState(1)
   const end = batchesEnd(rows, batches)
   return (
@@ -361,11 +376,11 @@ export const JourneyView = ({ rows }: { rows: Row[] }) => {
         {rows.slice(0, end).map(row => {
           switch (row.type) {
             case 'chapter':
-              return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} />
+              return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} assistant={assistant} />
             case 'site':
               return <SiteRow key={row.key} host={row.host} />
             case 'marker':
-              return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} />
+              return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} passive={row.event.passive} />
             case 'away':
               return <AwayRow key={row.key} row={row} />
           }

@@ -35,7 +35,8 @@ const ProfileSessions = (await import('./index.page')).default
 
 const start = new Date('2026-09-01T10:00:00Z')
 
-const session = (id: string, eventCount: number) => ({
+const session = (id: string, eventCount: number, more: { browser?: string; assistant?: { name: string } } = {}) => ({
+  ...more,
   sessionId: id,
   startedAt: timestampFromDate(start),
   endedAt: timestampFromDate(new Date(start.getTime() + 60_000)),
@@ -64,6 +65,20 @@ describe('profile sessions', () => {
     expect(screen.getByText('4')).toBeTruthy()
     expect(argOf(0).pageToken).toBe('')
     expect(argOf(0).sort).toBe(ProfileSessionSort.STARTED_AT)
+  })
+
+  it('names the assistant that did it all for them, where a visit has its browser', async () => {
+    respond([
+      session('aaaaaaaa-1', 3, { assistant: { name: 'claude-ai' } }),
+      session('bbbbbbbb-2', 2, { assistant: { name: '' } }),
+      session('cccccccc-3', 9, { browser: 'Firefox' }),
+    ])
+    render(<ProfileSessions />)
+    const last = async (id: string) =>
+      (await screen.findByText(id)).closest('tr')?.querySelector('td:last-child')?.textContent
+    expect(await last('aaaaaaaa')).toBe('Claude')
+    expect(await last('bbbbbbbb')).toBe('AI assistant')
+    expect(await last('cccccccc')).toContain('Firefox')
   })
 
   it('opens a session at its journey', async () => {

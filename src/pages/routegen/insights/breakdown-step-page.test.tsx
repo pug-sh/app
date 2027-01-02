@@ -15,6 +15,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { insightsSearchFromSpec } from '@/lib/insights-link'
+import { clickFound } from '@/test/click-found'
 import { opened } from '@/test/insights-address'
 import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
@@ -100,7 +101,7 @@ const pickStep = async (name: RegExp) => {
 }
 const breakBy = async (property: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Breakdown' }))
-  await act(async () => void fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${property}`) })))
+  await clickFound(screen.findByRole('option', { name: new RegExp(`^${property}`) }))
 }
 const reads = (text: string) => screen.findByText(sentence(text))
 const NOTHING_AFTER = 'Nothing comes after it, so there is no rate to compare.'

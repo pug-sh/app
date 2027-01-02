@@ -18,6 +18,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { COUNTRIES as NESTED } from '@/test/nested-answers'
 import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
@@ -129,7 +130,7 @@ it.each([
   const { insight, viewMode, visualization } = request
   fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'Escape' })
   await press('Add to dashboard')
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+  await clickFound(screen.findByRole('option', { name: 'Growth' }))
   const [tile] = rpc.addTiles.mock.lastCall?.[0].tiles ?? []
   expect(tile.content.value.spec).toMatchObject(asked)
   expect({ insight, viewMode, visualization }).toEqual({

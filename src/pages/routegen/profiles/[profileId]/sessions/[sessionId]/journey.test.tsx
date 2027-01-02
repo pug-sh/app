@@ -1,11 +1,11 @@
 import type { JsonObject } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { JourneyView } from './journey'
 import { storyOf } from './story'
-import { ev, feed } from './test-events'
+import { ev, feed, passive } from './test-events'
 
 const show = (events: ActivityEvent[]) =>
   render(<JourneyView rows={storyOf(feed(...events))} />, { wrapper: TooltipProvider })
@@ -153,5 +153,32 @@ describe('printing Journey', () => {
   it('leaves the hover-card icons off the print', () => {
     show([view(0, 'https://pug.sh/'), on(1, 'click', 'https://pug.sh/', { x: 1, y: 1, text: 'Go' })])
     expect(details()[0].closest('.print\\:hidden')).toBeTruthy()
+  })
+})
+
+describe('a passive event', () => {
+  it('says so on its step, and between the pages', () => {
+    show([
+      passive(-90, 'app_update', { $appName: 'Pug Market' }),
+      view(0, 'https://pug.sh/'),
+      passive(3, 'payment_failed'),
+      on(5, 'click', 'https://pug.sh/', { x: 1, y: 1, text: 'Go' }),
+    ])
+    expect(screen.getAllByText('passive')).toHaveLength(2)
+    expect(screen.getByText('-1:30')).toBeTruthy()
+    const step = screen.getByText('payment_failed').closest('.group') as HTMLElement
+    expect(within(step).getByText('passive')).toBeTruthy()
+  })
+
+  // As their own, the one would head a page and the other a pause, and neither head has the word.
+  it.each(['page_view', 'app_close'])('says so on a %s too', kind => {
+    show([view(0, 'https://pug.sh/'), passive(3, kind, { $url: 'https://pug.sh/pricing' })])
+    expect(screen.getByText('passive')).toBeTruthy()
+  })
+
+  it("doesn't count its mark in its card", () => {
+    show([view(0, 'https://pug.sh/'), passive(3, 'tap', { $passive: 'true' })])
+    // Its mark is all it holds, so there is no card to open.
+    expect(screen.queryAllByRole('button', { name: 'Event details' })).toHaveLength(0)
   })
 })

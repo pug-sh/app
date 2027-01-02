@@ -63,9 +63,11 @@ const textOf = (event: ActivityEvent, key: string) => structGet(event.autoProper
 
 const itemOf = (event: ActivityEvent) => {
   const kind = resolveKind(event.kind)
-  const url = textOf(event, '$url')
+  // A passive event came without them, so the page it names isn't one they were on.
+  const url = event.passive ? undefined : textOf(event, '$url')
   const place = url === undefined ? undefined : placeOf(url)
-  return { event, kind, ms: msOf(event), url, page: place?.page, site: place?.site, view: VIEWS.has(kind) }
+  const view = !event.passive && VIEWS.has(kind)
+  return { event, kind, ms: msOf(event), url, page: place?.page, site: place?.site, view }
 }
 
 type Item = ReturnType<typeof itemOf>
@@ -135,7 +137,8 @@ const cardHero = (event: ActivityEvent) => propertiesCard(event.kind, event.cust
 export const storyOf = (events: ActivityEvent[]) => {
   const items = orderOf(events)
   if (items.length === 0) return []
-  const start = items[0].ms
+  const first = items.find(({ event }) => !event.passive) ?? items[0]
+  const start = first.ms
   const ahead = nextNamed(items)
 
   const entries: Entry[] = []
@@ -166,6 +169,7 @@ export const storyOf = (events: ActivityEvent[]) => {
     entries.push({
       type: 'marker',
       key: event.eventId,
+      // Below 0 for a passive event that came before the first thing they did.
       at: item.ms - start,
       kind: event.kind,
       hero: cardHero(event),
@@ -197,6 +201,13 @@ export const storyOf = (events: ActivityEvent[]) => {
     const at = item.ms - start
     const state = appStateOf(item.kind)
 
+    // A passive event moves nothing: it joins what was open when it came in, and stands on its own where nothing was.
+    if (event.passive) {
+      const holder = away ?? open
+      if (holder) holder.events.push(event)
+      else mark(item)
+      continue
+    }
     // The app SDKs send an open each time the app comes to the foreground and a close each time it leaves (the
     // background pair only when an app calls them), so the lifecycle frames the chapters rather than joining them.
     // Leaving ends the open chapter and starts a break; one trip can send both a close and a background.
@@ -307,7 +318,7 @@ export const storyOf = (events: ActivityEvent[]) => {
   const sites = new Set(items.flatMap(item => (item.site ? [item.site] : [])))
   const divided = sites.size > 1
 
-  if (drafts.length > 0) drafts[0].chapter.wayIn = wayInOf(items[0].event)
+  if (drafts.length > 0) drafts[0].chapter.wayIn = wayInOf(first.event)
 
   // A new page load from outside the session's sites says where it came from, once for each site and referrer: the
   // browser sends a load's referrer on every event after it, single-page navigations included, and the first chapter's
@@ -344,7 +355,10 @@ export const storyOf = (events: ActivityEvent[]) => {
   // Steps are numbered through the whole session in reading order, a break's included; chapters on their own.
   let firstStep = 1
   const stepsOf = (events: ActivityEvent[]) => {
-    const steps = foldSteps(events, start).map(step => (newTabs.has(step.key) ? { ...step, newTab: true } : step))
+    const ownStep = (event: ActivityEvent, last: Step) => event.passive !== last.event.passive
+    const steps = foldSteps(events, start, ownStep).map(step =>
+      newTabs.has(step.key) ? { ...step, newTab: true } : step,
+    )
     const first = firstStep
     firstStep += steps.length
     return { steps, firstStep: first }

@@ -25,6 +25,7 @@ import {
   profileSortRequest,
   profileSortValueKind,
   sameProfileSort,
+  seenColumnOf,
   sortedTableColumn,
   toProfileSort,
 } from './_sort'
@@ -53,6 +54,16 @@ describe('profileSortRequest', () => {
       'first seen, oldest first',
       column('firstSeen', 'asc'),
       { sort: ProfileListSort.FIRST_SEEN, sortDirection: ProfileListSortDirection.ASCENDING },
+    ],
+    [
+      'the last passive event',
+      column('lastPassive'),
+      { sort: ProfileListSort.LAST_PASSIVE_EVENT, sortDirection: ProfileListSortDirection.DESCENDING },
+    ],
+    [
+      'the last event of any kind, oldest first',
+      column('lastEvent', 'asc'),
+      { sort: ProfileListSort.LAST_EVENT, sortDirection: ProfileListSortDirection.ASCENDING },
     ],
     ['views', column('views'), { sort: ProfileListSort.PAGEVIEWS, sortDirection: ProfileListSortDirection.DESCENDING }],
     [
@@ -93,7 +104,15 @@ describe('profileSortRequest', () => {
     const validator = createValidator({
       registry: createRegistry(file_shared_profiles_v1_profiles, file_common_v1_filter_schema),
     })
-    const columns: ProfileSortColumn[] = ['lastSeen', 'firstSeen', 'views', 'events', 'sessions']
+    const columns: ProfileSortColumn[] = [
+      'lastSeen',
+      'lastPassive',
+      'lastEvent',
+      'firstSeen',
+      'views',
+      'events',
+      'sessions',
+    ]
     const sorts = [
       ...columns.flatMap(name => [column(name, 'asc'), column(name, 'desc')]),
       trait('plan'),
@@ -183,6 +202,19 @@ describe('defaultProfileSort', () => {
   // + Filter's Activity group is there without an event too.
   it("isn't offered in + Filter", () => {
     expect(profileSortColumns().map(({ id }) => id)).toEqual(['lastSeen', 'firstSeen', 'views', 'events', 'sessions'])
+  })
+})
+
+// Three sorts share the Last Seen column, so the page asks which of them is in force.
+describe('seenColumnOf', () => {
+  it.each([
+    ['active events', 'lastSeen', column('lastSeen')],
+    ['passive events', 'lastPassive', column('lastPassive', 'asc')],
+    ['all events', 'lastEvent', column('lastEvent')],
+    ['another column', undefined, column('firstSeen')],
+    ['a trait of the same name', undefined, trait('lastSeen')],
+  ])('reads a sort by %s as %s', (_, expected, sort) => {
+    expect(seenColumnOf(sort)).toBe(expected)
   })
 })
 

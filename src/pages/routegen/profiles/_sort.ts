@@ -19,9 +19,13 @@ import { PROPERTY_NAME } from '@/lib/query-limits'
 // can't disagree. The server does the sorting: the list is paged on its sort key, so ordering the loaded
 // rows here would only reorder one page.
 
+// Three sorts share the table's Last Seen column: by the last active event, which is when somebody was last here, by the
+// last passive one, which came in without them, and by whichever was later.
+export type SeenColumn = 'lastSeen' | 'lastPassive' | 'lastEvent'
+
 // The table's activity columns, each a sort of its own on the server. 'event' is what each person did of the event the
 // list is about, so it sorts only while there is one.
-export type ProfileSortColumn = 'lastSeen' | 'firstSeen' | 'views' | 'events' | 'sessions' | 'event'
+export type ProfileSortColumn = SeenColumn | 'firstSeen' | 'views' | 'events' | 'sessions' | 'event'
 
 export type ProfileSortKey =
   | { kind: 'column'; column: ProfileSortColumn }
@@ -47,6 +51,8 @@ const COLUMNS: Record<
   { label: MessageDescriptor; valueKind: SortValueKind; sort: ProfileListSort }
 > = {
   lastSeen: { label: msg`Last seen`, valueKind: 'date', sort: ProfileListSort.LAST_SEEN },
+  lastPassive: { label: msg`Last passive`, valueKind: 'date', sort: ProfileListSort.LAST_PASSIVE_EVENT },
+  lastEvent: { label: msg`Last event`, valueKind: 'date', sort: ProfileListSort.LAST_EVENT },
   firstSeen: { label: msg`First seen`, valueKind: 'date', sort: ProfileListSort.FIRST_SEEN },
   views: { label: msg`Views`, valueKind: 'number', sort: ProfileListSort.PAGEVIEWS },
   events: { label: msg`Events`, valueKind: 'number', sort: ProfileListSort.TOTAL_EVENTS },
@@ -115,6 +121,13 @@ export const toProfileSort = (target: SortTarget, direction: SortDirection): Pro
     return { key: { kind: 'property', property, source }, direction }
   }
   return undefined
+}
+
+// By which events the list goes by when somebody was last seen, or undefined when it goes by something else.
+export const seenColumnOf = ({ key }: ProfileSort): SeenColumn | undefined => {
+  if (key.kind !== 'column') return undefined
+  const { column } = key
+  return column === 'lastSeen' || column === 'lastPassive' || column === 'lastEvent' ? column : undefined
 }
 
 // The table column a sort's arrow sits on. A trait has no column of its own, so the page adds one.

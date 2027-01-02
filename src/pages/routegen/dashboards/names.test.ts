@@ -305,6 +305,14 @@ describe('a saved event of another project', () => {
     ])
   })
 
+  it('is all that a project without events is asked about', () => {
+    const empty = create(GetFilterSchemaResponseSchema)
+    const tiles = [steps('page_view', SIGNED_UP_KIND, 'purchase')]
+    expect(missingNames(tiles, empty, [], CALLED)).toEqual([lacks])
+    expect(missingNames(tiles, empty, [SIGNED_UP], CALLED)).toEqual([])
+    expect(suggestMatches([lacks], empty, [OWN]).get(nameKey(lacks))?.name).toBe(OWN_KIND)
+  })
+
   it('gets one of the same name, or an event of that name', () => {
     const suggested = (saved: (typeof OWN)[], events: string[]) => {
       const has = create(GetFilterSchemaResponseSchema, { events: events.map(name => ({ name })) })

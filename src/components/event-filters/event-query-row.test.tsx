@@ -14,6 +14,7 @@ import { ListResponseSchema, SavedEventSchema } from '@/api/genproto/shared/save
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { savedKind } from '@/lib/saved-events'
+import { clickFound } from '@/test/click-found'
 import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { EventQueryRow } from './event-query-row'
@@ -104,7 +105,7 @@ describe('an entry without a kind', () => {
   it('takes the event picked instead', async () => {
     const entries = await draw(createEntry(''), { anyEvent: true })
     await act(async () => void fireEvent.click(screen.getByText('Any event')))
-    await act(async () => void fireEvent.click(await screen.findByText('purchase')))
+    await clickFound(screen.findByText('purchase'))
     expect(entries()).toMatchObject([{ kind: 'purchase', filters: [] }])
     expect(screen.queryByText('Any event')).toBeNull()
   })
@@ -115,7 +116,7 @@ describe('the event picked for a trend', () => {
   const amount = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
   const pick = async (now: string, next: RegExp) => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: now })))
-    await act(async () => void fireEvent.click(await screen.findByRole('option', { name: next })))
+    await clickFound(screen.findByRole('option', { name: next }))
   }
 
   it.each([

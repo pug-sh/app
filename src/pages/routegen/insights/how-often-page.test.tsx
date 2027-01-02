@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { type HowOftenAnswer, SUMS, TIMES } from '@/test/how-often-answers'
 import { insightTypes } from './constants'
 
@@ -152,7 +153,7 @@ describe('How often', () => {
     expect(requests()).toHaveLength(1)
 
     fireEvent.click(screen.getByText('Select numeric property'))
-    await act(async () => fireEvent.click(await screen.findByText('amount')))
+    await clickFound(screen.findByText('amount'))
     await waitFor(() =>
       expect(lastSpec()?.events[0]).toMatchObject({ aggregation: SUM, aggregationProperty: 'amount' }),
     )
@@ -213,7 +214,7 @@ describe('How often', () => {
   it('goes to a dashboard under its own name', async () => {
     await open()
     fireEvent.click(await screen.findByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       {
         displayName: 'How often · purchase',

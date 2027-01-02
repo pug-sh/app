@@ -15,6 +15,7 @@ import {
   UpdateResponseSchema,
 } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { ensureSavedEventsAtom } from '@/data/saved-events.atoms'
+import { clickFound } from '@/test/click-found'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { OLD_TRIAL, SIGNED_UP, TRACKED } from '@/test/saved-events'
@@ -191,7 +192,7 @@ it('makes a new one below them, and goes back to its button', async () => {
   expect(screen.queryByRole('button', { name: 'New saved event' })).toBeNull()
 
   fireEvent.click(within(form).getByText('Event'))
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: /page_view/ })))
+  await clickFound(screen.findByRole('option', { name: /page_view/ }))
   fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Looked around' } })
   const added = create(SavedEventSchema, {
     id: 'd5l0a1b2c3d4e5f6g7hv',

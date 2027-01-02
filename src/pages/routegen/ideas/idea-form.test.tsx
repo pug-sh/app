@@ -8,6 +8,7 @@ import { CreateResponseSchema, type Outcome } from '@/api/genproto/dashboard/ide
 import { PreviewResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { clickFound } from '@/test/click-found'
 import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import { CALL, counts, globex, goal, HEADERS, have, held, PRICING } from '@/test/goals'
@@ -57,7 +58,7 @@ const canTest = () => button(TEST_IT).getAttribute('aria-disabled') !== 'true' &
 const option = (name: string | RegExp) => screen.findByRole('option', { name })
 const pick = async (opener: string, name: string | RegExp) => {
   await press(opener)
-  await act(async () => fireEvent.click(await option(name)))
+  await clickFound(option(name))
   await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
 }
 
@@ -241,7 +242,7 @@ describe('what an idea can say', () => {
     await press('come back in the second week')
     await option('Paid')
     expect(screen.queryByRole('option', { name: 'Friend invited' })).toBeNull()
-    await act(async () => fireEvent.click(await option('Paid')))
+    await clickFound(option('Paid'))
     expect(said()).toBe(reach('Paid'))
 
     await pick('Friend invited', 'Paid')

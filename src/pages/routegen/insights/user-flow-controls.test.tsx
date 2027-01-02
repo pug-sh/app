@@ -12,6 +12,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { UserFlowQuery_NodeKind } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { clickFound } from '@/test/click-found'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import { DEFAULT_USER_FLOW_CONFIG, type UserFlowConfig } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
@@ -107,7 +108,7 @@ describe('the sentence of a user flow', () => {
     expect(reads()).toBe('What people did between Event and Event within the same visit')
 
     await act(async () => void fireEvent.click(screen.getAllByRole('button', { name: 'Event' })[1]))
-    await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /purchase/ })))
+    await clickFound(screen.findByRole('option', { name: /purchase/ }))
     expect(config()).toMatchObject({ from: event(''), to: PURCHASE })
   })
 
@@ -117,7 +118,7 @@ describe('the sentence of a user flow', () => {
     fireEvent.change(await screen.findByPlaceholderText('Search or type a name...'), {
       target: { value: 'wishlist_added' },
     })
-    await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /wishlist_added/ })))
+    await clickFound(screen.findByRole('option', { name: /wishlist_added/ }))
     expect(config().from).toEqual(event('wishlist_added'))
   })
 

@@ -27,6 +27,9 @@ export type BatchCreateRequest = Message<"sdk.events.v1.BatchCreateRequest"> & {
    * BatchCreate validates each event on its own, as an IncomingEvent, so an
    * event that breaks a rule, or repeats an earlier kept event's event_id, is
    * dropped as invalid_event and the rest are kept.
+   * No event is dropped for a name in custom_properties that starts with '$'.
+   * Before it validates, BatchCreate moves a $passive that is true or false to
+   * auto_properties, and leaves out every other such name.
    *
    * @generated from field: repeated sdk.events.v1.Event events = 1;
    */
@@ -172,6 +175,8 @@ export type Event = Message<"sdk.events.v1.Event"> & {
 
   /**
    * Every pug SDK sets $lib and $sdkVersion here; see docs/architecture/ingestion.md.
+   * $passive, true or false, says whether the event can come while the person isn't
+   * there. Without it, the event's kind does (common.events.v1.passive).
    *
    * @generated from field: map<string, common.v1.PropertyValue> auto_properties = 2;
    */

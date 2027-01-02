@@ -81,6 +81,61 @@ describe("a timeline row's cards", () => {
   })
 })
 
+describe('a passive event', () => {
+  const PUSH = create(ActivityEventSchema, {
+    eventId: 'e1',
+    kind: 'notification_received',
+    distinctId: 'user_42',
+    passive: true,
+    autoProperties: { $passive: 'true', $locale: 'en-US' },
+  })
+  const openRow = () => fireEvent.click(screen.getByText('notification_received'))
+
+  it('says so beside its name', () => {
+    renderItem(PUSH)
+    expect(screen.getByText('passive')).toBeTruthy()
+  })
+
+  it("isn't said of any other event", () => {
+    renderItem()
+    expect(screen.queryByText('passive')).toBeNull()
+  })
+
+  // The word says it, and nobody knows `$passive` who didn't send it.
+  it("doesn't list its mark as well, except in the raw data", () => {
+    renderItem(PUSH)
+    openRow()
+    expect(screen.getByText('$locale')).toBeTruthy()
+    expect(screen.queryByText('$passive')).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button')[0])
+    fireEvent.click(document.querySelector('[data-slot="toggle"]') as HTMLElement)
+    expect(document.querySelector('pre')?.textContent).toContain('"$passive": "true"')
+  })
+
+  it("doesn't count its mark in its card", async () => {
+    const ten = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`$extra${i}`, 'x']))
+    renderItem(create(ActivityEventSchema, { ...PUSH, autoProperties: { $passive: 'true', ...ten } }))
+    hover(icon())
+    expect(await screen.findByText('Extra9', undefined, { timeout: 2000 })).toBeTruthy()
+    expect(screen.queryByText('Passive')).toBeNull()
+    expect(screen.queryByText(/^\+\d+ more$/)).toBeNull()
+  })
+
+  it('has nothing to open when its mark is all it holds', () => {
+    renderItem(create(ActivityEventSchema, { ...PUSH, autoProperties: { $passive: 'true' } }))
+    openRow()
+    expect(screen.queryByRole('button', { name: 'Copy raw JSON' })).toBeNull()
+  })
+
+  // Whoever sent a standard event with `$passive: false` made it an active one, and its row has no word for that.
+  it('lists the mark where it says the opposite', () => {
+    renderItem(create(ActivityEventSchema, { ...PUSH, passive: false, autoProperties: { $passive: 'false' } }))
+    openRow()
+    expect(screen.getByText('$passive')).toBeTruthy()
+  })
+})
+
 // happy-dom lays nothing out, so the text is said to end past the row.
 it('cuts what an event is about where the row is short, rather than leave it out', () => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {

@@ -16,6 +16,7 @@ import {
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { answerByDay, KINDS } from '@/test/funnel-points'
 import { plotBox, plotOf } from '@/test/note-charts'
 import { translatePage } from '@/test/page-translator'
@@ -223,7 +224,7 @@ it('goes to a dashboard under a name of its own, with a limit that fits the date
   await open(OVER_TIME)
   await drawn('1 day')
   await press('Add to dashboard')
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+  await clickFound(screen.findByRole('option', { name: 'Growth' }))
   const [tile] = rpc.addTiles.mock.lastCall?.[0].tiles ?? []
   expect(tile.displayName).toBe('Funnel · app_open, purchase · Over time')
   expect(tile.content.value.spec).toMatchObject({ includePoints: true })

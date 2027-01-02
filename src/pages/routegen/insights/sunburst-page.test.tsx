@@ -26,6 +26,7 @@ import {
   type TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { COUNTRIES } from '@/test/nested-answers'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
@@ -113,7 +114,7 @@ const remove = (at: number) =>
   act(async () => void fireEvent.click(document.querySelectorAll('button:has(.lucide-x)')[at]))
 const add = async (what: string, option: RegExp) => {
   fireEvent.click(screen.getByRole('button', { name: what }))
-  await act(async () => void fireEvent.click(await screen.findByRole('option', { name: option })))
+  await clickFound(screen.findByRole('option', { name: option }))
 }
 const isOff = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-disabled') === 'true'
 const openSunburst = async () => {
@@ -278,7 +279,7 @@ describe('Sunburst', () => {
     await openSunburst()
     await screen.findByRole('button', { name: 'Show the parts of Italy' })
     fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       {
         viewMode: SUNBURST,
@@ -305,7 +306,7 @@ describe('Sunburst', () => {
     expect(await screen.findByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     const [save] = rpc.addTiles.mock.calls[0] ?? []
     expect(save.tiles).toMatchObject([{ viewMode: SUNBURST, content: { value: { spec: counted } } }])
     // The app holds back a save that breaks a rule of its client.

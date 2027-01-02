@@ -157,6 +157,7 @@ const SYSTEM_LABELS: Record<string, MessageDescriptor> = {
   $locale: msg`Language`,
   $networkType: msg`Network type`,
   $pageTitle: msg`Page title`,
+  $passive: msg({ message: 'Passive', context: "an event that came in while the person wasn't there" }),
   $pathname: msg`Pathname`,
   $referrer: msg`Referrer`,
   $referrerDomain: msg`Referrer domain`,

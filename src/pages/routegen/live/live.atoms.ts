@@ -21,6 +21,8 @@ const ask = (get: Getter, { projectId, windowMs, includeBots }: Question) =>
       pageToken: '',
       events: [],
       includeBots,
+      // They come without the person, who isn't there to be shown.
+      excludePassive: true,
     },
     { headers: { 'x-project-id': projectId } },
   )

@@ -19,6 +19,7 @@ import {
 import { tileLinks } from '@/lib/insights-link'
 import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { EIGHT_WEEKS, type WeekdayHourAnswer, weekOf } from '@/test/weekday-hour-answers'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
@@ -276,7 +277,7 @@ describe('Weekday and hour', () => {
     await open()
     await screen.findByRole('grid')
     fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       {
         displayName: 'Weekday and hour · page_view',

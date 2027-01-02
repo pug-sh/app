@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { clickFound } from '@/test/click-found'
 import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import {
@@ -129,7 +130,7 @@ describe('a new goal', () => {
     await press('Button')
     await press('Pick a button')
 
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Book a call' })))
+    await clickFound(screen.findByRole('option', { name: 'Book a call' }))
 
     // Picking closes the menu: only typing goes on.
     await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
@@ -174,7 +175,7 @@ describe('a new goal', () => {
     await mount()
     await openNew()
     await press('Pick a page')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: '/what?' })))
+    await clickFound(screen.findByRole('option', { name: '/what?' }))
     expect(button('/what?')).toBeTruthy()
 
     await press('/what?')
@@ -226,7 +227,7 @@ describe('a new goal', () => {
         within(form() as HTMLElement).getByText('Event', { selector: 'button *, button:not([aria-pressed])' }),
       ),
     )
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /signup/ })))
+    await clickFound(screen.findByRole('option', { name: /signup/ }))
     expect(nameField().value).toBe('Signup')
 
     fireEvent.click(await screen.findByText('Filter'))
@@ -645,7 +646,7 @@ describe('changing a goal', () => {
     await mount()
     await openEdit('Paid')
     await press('signup')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /checkout/ })))
+    await clickFound(screen.findByRole('option', { name: /checkout/ }))
 
     await press('Save')
 
@@ -658,7 +659,7 @@ describe('changing a goal', () => {
     await mount()
     await openEdit('Paid')
     await press('signup')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /signup/ })))
+    await clickFound(screen.findByRole('option', { name: /signup/ }))
 
     await press('Save')
 
@@ -739,7 +740,7 @@ describe('changing a goal', () => {
     await mount()
     await openEdit('Paid')
     await press('signup')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /signup/ })))
+    await clickFound(screen.findByRole('option', { name: /signup/ }))
     nameIt('Became a customer')
     goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
     have(goal({ ...PAID, event: create(EventFilterSchema, { kind: 'checkout' }), etag: '3' }))

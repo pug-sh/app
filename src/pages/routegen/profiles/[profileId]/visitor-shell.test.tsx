@@ -55,16 +55,27 @@ const session = (id: string, eventCount: number, bot = false, startedAt = start)
   bot,
 })
 
-const respond = (sessions: ReturnType<typeof session>[], lastEvent = start) => {
+// Passive events are in no session, so how many there are besides is said on its own.
+type Seen = { passive?: number; firstSeen?: Date; lastSeen?: Date | null; newest?: Date; newestIsBot?: boolean }
+const respond = (
+  sessions: ReturnType<typeof session>[],
+  { passive = 0, firstSeen = start, lastSeen = start, newest = start, newestIsBot = false }: Seen = {},
+) => {
   getProfileSessions.mockResolvedValue(create(GetProfileSessionsResponseSchema, { sessions }))
   const latest = {
     distinctId: VISITOR,
     kind: 'page_view',
-    occurTime: timestampFromDate(lastEvent),
-    autoProperties: { $browser: 'Chrome', $city: 'Bengaluru', $country: 'IN' },
+    occurTime: timestampFromDate(newest),
+    autoProperties: { $browser: 'Chrome', $city: 'Bengaluru', $country: 'IN', ...(newestIsBot && { $bot: 'true' }) },
   }
-  const events = sessions.length ? [latest] : []
-  getActivityFeed.mockResolvedValue(create(GetActivityFeedResponseSchema, { events }))
+  const totalEvents = sessions.reduce((sum, { eventCount }) => sum + eventCount, BigInt(passive))
+  getActivityFeed.mockResolvedValue(create(GetActivityFeedResponseSchema, { events: totalEvents ? [latest] : [] }))
+  const stats = {
+    totalEvents,
+    firstSeen: timestampFromDate(firstSeen),
+    lastSeen: lastSeen ? timestampFromDate(lastSeen) : undefined,
+  }
+  getProfileStats.mockResolvedValue(create(GetProfileStatsResponseSchema, { stats: totalEvents ? stats : undefined }))
 }
 
 const headerLoaded = () => screen.findByText('First seen')
@@ -114,22 +125,35 @@ describe('cookieless visitor shell', () => {
     await renderShell(`/p/p1/profiles/${VISITOR}/events`)
 
     await headerLoaded()
-    expect(getProfileSessions.mock.calls[0][0]).toMatchObject({ distinctId: VISITOR, includeBots: true })
-    expect(getActivityFeed.mock.calls[0][0]).toMatchObject({ distinctId: VISITOR, includeBots: true })
+    for (const fn of [getProfileStats, getProfileSessions, getActivityFeed]) {
+      expect(fn.mock.calls[0][0]).toMatchObject({ distinctId: VISITOR, includeBots: true })
+    }
   })
 
-  it('dates the visitor from its oldest session and its newest event', async () => {
-    const firstSeen = new Date('2026-10-24T09:00:00Z')
-    const lastSeen = new Date('2026-10-24T14:31:00Z')
-    respond(
-      [session('bbbbbbbb-2', 4, false, new Date('2026-10-24T14:00:00Z')), session('aaaaaaaa-1', 3, false, firstSeen)],
-      lastSeen,
-    )
+  // The newest event may be a passive one, which came in without them.
+  it('counts all of their events, and says when they were last there themselves', async () => {
+    const at = (time: string) => new Date(`2026-10-24T${time}:00Z`)
+    const times = { firstSeen: at('09:00'), lastSeen: at('14:20'), newest: at('14:31') }
+    respond([session('bbbbbbbb-2', 4), session('aaaaaaaa-1', 3)], { passive: 2, ...times })
     await renderShell(`/p/p1/profiles/${VISITOR}/events`)
 
     await headerLoaded()
-    expect(screen.getByText(formatDateTime(firstSeen))).toBeTruthy()
-    expect(screen.getByText(formatDateTime(lastSeen))).toBeTruthy()
+    expect(screen.getByText('9').nextSibling?.textContent).toBe('events')
+    expect(screen.getByText('2').nextSibling?.textContent).toBe('sessions')
+    expect(screen.getByText(formatDateTime(times.firstSeen))).toBeTruthy()
+    expect(screen.getByText(formatDateTime(times.lastSeen))).toBeTruthy()
+  })
+
+  it('has no session and no time for somebody with passive events alone, and still lists those', async () => {
+    respond([], { passive: 2, lastSeen: null })
+    await renderShell(`/p/p1/profiles/${VISITOR}/events`)
+
+    await headerLoaded()
+    expect(screen.getByText('2').nextSibling?.textContent).toBe('events')
+    expect(screen.getByText('0').nextSibling?.textContent).toBe('sessions')
+    expect(screen.queryByText('Last seen')).toBeNull()
+    expect(screen.queryByText('Automated traffic')).toBeNull()
+    expect(screen.getByText('tab body')).toBeTruthy()
   })
 
   it('never looks a visitor up as a profile', async () => {
@@ -194,6 +218,18 @@ describe('cookieless visitor shell', () => {
     [[false, true], false],
   ])('marks sessions %j as automated: %s', async (bots, automated) => {
     respond(bots.map((bot, i) => session(`session-${i}`, 1, bot)))
+    await renderShell(`/p/p1/profiles/${VISITOR}/events`)
+
+    await headerLoaded()
+    expect(screen.queryByText('Automated traffic') !== null).toBe(automated)
+  })
+
+  // Passive events are in no session, so without one only the events themselves say it.
+  it.each([
+    ['no session', [], true],
+    ['a session of their own', [session('aaaaaaaa-1', 3)], false],
+  ])('takes a newest event of a bot for automated traffic beside %s: %s', async (_, sessions, automated) => {
+    respond(sessions, { passive: 1, newestIsBot: true })
     await renderShell(`/p/p1/profiles/${VISITOR}/events`)
 
     await headerLoaded()
