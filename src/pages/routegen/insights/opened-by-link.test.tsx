@@ -17,6 +17,7 @@ import {
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PerEntry } from '@/lib/page-entry'
+import { clickFound } from '@/test/click-found'
 import { questionLink } from '@/test/question-link'
 import { inZoneAsync } from '@/test/timezone'
 import cases from './open/link-cases.json'
@@ -86,7 +87,7 @@ const openExample = (name: string) => open(searchOf(`#q=${caseOf(name).q}`))
 const pick = async (chip: string, option: string) => {
   rpc.query.mockClear()
   fireEvent.click(screen.getByText(chip))
-  await act(async () => fireEvent.click(await screen.findByText(option)))
+  await clickFound(screen.findByText(option))
   await waitFor(() => expect(rpc.query).toHaveBeenCalled())
   return rpc.query.mock.lastCall?.[0] as QueryRequest
 }
@@ -243,7 +244,7 @@ describe('Insights, opened by a link', () => {
   it('goes to a dashboard with as many values of a split', async () => {
     await openExample('a sum by category, by the week from a Thursday')
     fireEvent.click(await screen.findByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       { content: { value: { spec: { breakdowns: [{ property: 'category' }], breakdownLimit: 10 } } } },
     ])

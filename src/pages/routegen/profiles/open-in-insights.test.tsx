@@ -13,6 +13,7 @@ import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
+import { clickFound } from '@/test/click-found'
 import { opened } from '@/test/insights-address'
 import { PROFILE_AUTO_PROPERTIES } from './_sort'
 
@@ -152,7 +153,7 @@ describe('the chart of a list about an event', () => {
   const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })))
   const pick = async (dates: string) => {
     await press(/^time/)
-    await act(async () => void fireEvent.click(await screen.findByText(dates)))
+    await clickFound(screen.findByText(dates))
   }
 
   // The rows of a day stay up past midnight, and past a refresh that fails.

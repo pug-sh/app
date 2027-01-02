@@ -1,4 +1,4 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { create, type JsonObject, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, render, screen, within } from '@testing-library/react'
 import { Provider } from 'jotai'
@@ -9,11 +9,15 @@ import {
   type Idea,
   IdeaSchema,
   IdeaTestSchema,
+  type Journey,
+  JourneySchema,
+  ListJourneysResponseSchema,
   ListResponseSchema,
   OutcomeSchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type ProfileActivitySummarySchema, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import IdeasPage from '@/pages/routegen/ideas/index.page'
 import { inAcme } from './goals'
@@ -86,6 +90,37 @@ export const ideasAnswer = (ideas: Idea[], init: MessageInitShape<typeof ListRes
   create(ListResponseSchema, { nightlyTestTime: at('2026-09-20'), ...init, ideas })
 
 export const haveIdeas = (...ideas: Idea[]) => ideasRPC.list.mockImplementation(async () => ideasAnswer(ideas))
+
+// Somebody whom pug knows by an id alone, unless there is more to say.
+export const person = (
+  id: string,
+  properties: JsonObject = {},
+  activity: MessageInitShape<typeof ProfileActivitySummarySchema> = {},
+) => create(ProfileSchema, { id, properties, activity })
+
+export const journey = (init: MessageInitShape<typeof JourneySchema>) => create(JourneySchema, init)
+export const MIRA = journey({
+  profile: person('mira', { name: 'Mira Lund' }),
+  sessionId: 'first-of-mira',
+  startTime: at('2026-09-10'),
+  returnDayCount: 4,
+  arrival: { channel: 'Organic Search', referrerDomain: 'google.com' },
+  steps: [
+    { event: { kind: 'product_viewed' }, count: 6 },
+    { event: { kind: 'wishlist_added' }, count: 1 },
+  ],
+})
+export const JONAS = journey({
+  profile: person('jonas', { name: 'Jonas Beck' }),
+  sessionId: 'first-of-jonas',
+  startTime: at('2026-09-08'),
+  returnDayCount: 1,
+})
+
+export const journeysAnswer = (journeys: Journey[], nextPageToken = '') =>
+  create(ListJourneysResponseSchema, { journeys, nextPageToken })
+export const haveJourneys = (...journeys: Journey[]) =>
+  ideasRPC.listJourneys.mockImplementation(async () => journeysAnswer(journeys))
 
 // What the project sends, by which the page picks how a new idea starts.
 export const eventsAnswer = (...names: string[]) =>

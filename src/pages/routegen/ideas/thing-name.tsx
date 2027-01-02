@@ -6,7 +6,7 @@ import { filterLabel } from '@/lib/chart-query-label'
 import { resolveKind } from '@/lib/event-aliases'
 import { nameComma } from '@/lib/intl'
 import { i18n } from '@/lib/language'
-import { aboutWhat } from '@/lib/listed-event'
+import { aboutWhat, onlyValue } from '@/lib/listed-event'
 import { choiceOf, kindInWords, pagePath } from '../goals/goal-event'
 import { eventKey } from '../goals/same-event'
 import { IN_WORDS } from './in-words'
@@ -15,8 +15,8 @@ interface Named {
   displayName: string
 }
 
-// The project's own words, which no page translator may touch.
-const Own = ({ children }: { children: string }) => (
+/** The project's own words, which no page translator may touch. */
+export const Own = ({ children }: { children: string }) => (
   <span translate="no">
     <TwemojiText>{children}</TwemojiText>
   </span>
@@ -38,8 +38,19 @@ const Filters = ({ event: { filters } }: { event: EventFilter }) =>
     </>
   )
 
+// The words somebody searched for, where a search is narrowed by those alone.
+const searchedFor = ({ kind, filters }: EventFilter) => {
+  const [words, ...others] = filters
+  return kind === 'search' && words?.property === 'query' && others.length === 0 ? onlyValue(words) : undefined
+}
+
 // A label, and never a part of a sentence.
 const WhatPeopleDo = ({ event }: { event: EventFilter }) => {
+  const words = searchedFor(event)
+  if (words) {
+    const name = <Own>{words}</Own>
+    return <Trans>Search for “{name}”</Trans>
+  }
   const about = aboutWhat(event)
   if (!about) {
     return (

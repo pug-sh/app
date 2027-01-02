@@ -18,6 +18,7 @@ import {
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { pathsEntry } from '@/lib/page-entry'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { AFTER, BEFORE, DID_NOT, GOT_THERE, VISITS } from '@/test/path-answers'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
@@ -118,7 +119,7 @@ describe('the paths of an event', () => {
     expect(requests()).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'Event' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /price_list_opened/ })))
+    await clickFound(screen.findByRole('option', { name: /price_list_opened/ }))
     await screen.findByText('nothing after 20%')
     expect(requests()).toHaveLength(1)
     const { after, before, within } = asked() ?? {}
@@ -190,7 +191,7 @@ describe('the paths of an event', () => {
     let answer: (response: object) => void = () => {}
     rpc.query.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
     fireEvent.click(screen.getByRole('button', { name: 'purchase' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /cart_added/ })))
+    await clickFound(screen.findByRole('option', { name: /cart_added/ }))
     expect(screen.queryByText('Nobody got there')).toBeNull()
     expect(button(/^Got there/)).toBeTruthy()
 
@@ -253,7 +254,7 @@ describe('the paths of an event', () => {
   ])('go to a dashboard under a name that says what they are: %s', async (form, more, name) => {
     await open({ form, ...EVENTS, ...more })
     fireEvent.click(await screen.findByRole('button', { name: 'Add to dashboard' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([{ displayName: name }])
   })
 })
@@ -272,7 +273,7 @@ describe('paths that a step of a funnel leads to', () => {
     await open(INSTEAD, pathsEntry(true))
     expect(await caption()).toContain(SKIPPED)
     fireEvent.click(screen.getByRole('button', { name: 'purchase' }))
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /cart_added/ })))
+    await clickFound(screen.findByRole('option', { name: /cart_added/ }))
     await waitFor(() => expect(asked()).toMatchObject({ before: { kind: 'cart_added' } }))
     expect(await caption()).not.toContain(SKIPPED)
   })
@@ -299,7 +300,7 @@ it('switches a flow from the start of a visit to the paths before an event', asy
   await select('from the start of a visit', /^before/)
   expect(await screen.findByText('Pick an event to start')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Event' }))
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: /purchase/ })))
+  await clickFound(screen.findByRole('option', { name: /purchase/ }))
 
   expect(await screen.findByText('right before')).toBeTruthy()
   expect(requests()).toHaveLength(2)

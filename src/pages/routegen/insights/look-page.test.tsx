@@ -17,6 +17,7 @@ import {
   QueryResponseSchema,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clickFound } from '@/test/click-found'
 
 const rpc = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn(), list: vi.fn(), addTiles: vi.fn() }))
 
@@ -70,12 +71,12 @@ const address = () => new URLSearchParams(window.location.search)
 const cells = () => screen.queryAllByRole('cell').map(cell => cell.textContent)
 const select = async (chip: string, option: string) => {
   fireEvent.click(screen.getByRole('button', { name: chip }))
-  await act(async () => fireEvent.click(await screen.findByRole('button', { name: option })))
+  await clickFound(screen.findByRole('button', { name: option }))
 }
 const addToGrowth = async (): Promise<DashboardTileInput> => {
   rpc.addTiles.mockClear()
   fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+  await clickFound(screen.findByRole('option', { name: 'Growth' }))
   return rpc.addTiles.mock.calls[0]?.[0].tiles[0]
 }
 

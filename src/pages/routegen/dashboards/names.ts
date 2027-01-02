@@ -108,14 +108,14 @@ export const savedKindsIn = (tiles: readonly AnyTile[]) => {
 const KINDS = ['event', 'property', 'profile'] as const
 
 // The names these tiles read that the project has never sent, events first, and the saved events that it doesn't have,
-// which `savedNames` can name. None for a project without events, which has nothing to pick from.
+// which `savedNames` can name. Of a project without events only the saved ones: any other name may still come in.
 export const missingNames = (
   tiles: readonly DashboardTileInput[],
   schema: GetFilterSchemaResponse,
   saved: readonly SavedEvent[] = [],
   savedNames: Readonly<Record<string, string>> = {},
 ) => {
-  if (schema.events.length === 0) return []
+  const hasEvents = schema.events.length > 0
   const known = {
     event: new Set([...schema.events.map(({ name }) => name), ...liveOnes(saved).map(savedKind)]),
     property: new Set([...schema.autoPropertyKeys, ...schema.customPropertyKeys].map(({ name }) => name)),
@@ -125,6 +125,7 @@ export const missingNames = (
   const note = (used: UsedName) => {
     // One of pug's own, which every project has.
     if (used.name.startsWith('$') || known[used.kind].has(used.name)) return undefined
+    if (!hasEvents && !isSavedKind(used.name)) return undefined
     const key = nameKey(used)
     const label = isSavedKind(used.name) ? findSaved(used.name, saved)?.displayName || savedNames[used.name] : undefined
     const numeric = used.numeric || !!missing.get(key)?.numeric

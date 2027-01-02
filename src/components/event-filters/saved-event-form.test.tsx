@@ -18,6 +18,7 @@ import {
 import { ensureSavedEventsAtom, savedEventsAtom } from '@/data/saved-events.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { clickFound } from '@/test/click-found'
 import { COMPOSING } from '@/test/composing'
 import { rows } from '@/test/event-picker'
 import { holdsReloadBack } from '@/test/lost-on-reload'
@@ -64,7 +65,7 @@ const nameIt = (value: string) => fireEvent.change(nameField(), { target: { valu
 const canSave = () => button('Save').getAttribute('aria-disabled') !== 'true'
 const addEvent = async (name: string) => {
   fireEvent.click(within(form()).getByText('Event'))
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: new RegExp(name) })))
+  await clickFound(screen.findByRole('option', { name: new RegExp(name) }))
 }
 const lines = () =>
   within(form())
@@ -474,7 +475,8 @@ describe('leaving it', () => {
   it('takes two presses of Escape from an open list', async () => {
     const { onClose } = await open()
     fireEvent.click(within(form()).getByText('Event'))
-    await act(async () => fireEvent.keyDown(await screen.findByRole('combobox'), { key: 'Escape' }))
+    const search = await screen.findByRole('combobox')
+    await act(async () => void fireEvent.keyDown(search, { key: 'Escape' }))
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     expect(onClose).not.toHaveBeenCalled()
   })

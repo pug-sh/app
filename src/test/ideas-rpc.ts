@@ -9,4 +9,6 @@ export const ideasRPC = {
   update: vi.fn(),
   delete: vi.fn(),
   test: vi.fn(),
+  // Nobody, for the tests that are about something else.
+  listJourneys: vi.fn((): Promise<unknown> => Promise.resolve({ journeys: [], nextPageToken: '' })),
 }

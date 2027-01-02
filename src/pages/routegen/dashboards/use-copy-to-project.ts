@@ -19,6 +19,7 @@ export const useCopyToProject = () => {
   const [, navigate] = useLocation()
   return async (copy: DashboardsServiceUpsertRequest, { id: projectId, displayName: project }: Project) => {
     const from = store.get(activeProjectAtom)?.id
+    const waiting = store.get(arrivingAtom)
     const list = `/p/${projectId}/dashboards`
     const id = toast.loading(t`Copying to ${project}`)
     let incoming: Incoming
@@ -32,8 +33,9 @@ export const useCopyToProject = () => {
       return
     }
     if (incoming.missing.length > 0) {
-      // Somebody who opened another project meanwhile stays there.
-      if (store.get(activeProjectAtom)?.id !== from) {
+      // Somebody who opened another project meanwhile stays there, and so does whoever another copy has just taken to
+      // its own. That one waits for the page to change, and this one would replace it.
+      if (store.get(activeProjectAtom)?.id !== from || store.get(arrivingAtom) !== waiting) {
         toast.error(t`Failed to copy to ${project}`, { id })
         return
       }
