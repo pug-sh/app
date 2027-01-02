@@ -7317,10 +7317,6 @@ msgid "Hardly anybody clicked other things and not this, so Pug could only go by
 msgstr "几乎没有人点击了其他内容却没有点击此项，因此 Pug 只能依据活跃程度来比较。"
 
 #: src/pages/routegen/ideas/like-them.tsx
-msgid "Hardly anybody did other things of this kind and not this, so Pug could only go by how active they were."
-msgstr "几乎没有人做过其他同类操作却没有做过此操作，因此 Pug 只能依据活跃程度来比较。"
-
-#: src/pages/routegen/ideas/like-them.tsx
 msgid "Hardly anybody opened other pages and not this one, so Pug could only go by how active they were."
 msgstr "几乎没有人打开了其他页面却没有打开此页面，因此 Pug 只能依据活跃程度来比较。"
 
@@ -14012,6 +14008,10 @@ msgstr "更改了列表的排序方式。"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "此项目所属的组织"
+
+#: src/pages/routegen/ideas/like-them.tsx
+msgid "The others may have done fewer things of this kind by then."
+msgstr "到那时为止，类似的人做过的同类操作可能更少。"
 
 #: src/lib/standard-events.ts
 msgid "The payment of an invoice failed."

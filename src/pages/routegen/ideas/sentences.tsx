@@ -13,7 +13,7 @@ import { formatOsName } from '@/lib/brand-icons'
 import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { LikeThem, whyOnlyActive } from './like-them'
+import { LikeThem, onlyAsActive } from './like-them'
 import { isReturn, limitOf, OLD_MS, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
@@ -241,7 +241,7 @@ export const Sentences = ({
   const told = shares && { shares, format, result }
   // Keen people can only make an idea look better than it is.
   const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
-  const onlyActive = looksGood && !sameKind && whyOnlyActive(event)
+  const onlyActive = looksGood && !sameKind && onlyAsActive(event)
   const times = verdict === Verdict.NOT_THROUGHOUT && comparison && notThroughout(comparison)
   const limit = limitOf(idea)
   return (

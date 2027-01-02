@@ -7317,10 +7317,6 @@ msgid "Hardly anybody clicked other things and not this, so Pug could only go by
 msgstr "Quase ninguém clicou em outras coisas sem clicar nisto, então o Pug só pôde se basear no nível de atividade das pessoas."
 
 #: src/pages/routegen/ideas/like-them.tsx
-msgid "Hardly anybody did other things of this kind and not this, so Pug could only go by how active they were."
-msgstr "Quase ninguém fez outras coisas desse tipo sem fazer isto, então o Pug só pôde se basear no nível de atividade das pessoas."
-
-#: src/pages/routegen/ideas/like-them.tsx
 msgid "Hardly anybody opened other pages and not this one, so Pug could only go by how active they were."
 msgstr "Quase ninguém abriu outras páginas sem abrir esta, então o Pug só pôde se basear no nível de atividade das pessoas."
 
@@ -14012,6 +14008,10 @@ msgstr "A ordem de uma lista foi alterada."
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "A organização à qual este projeto pertence"
+
+#: src/pages/routegen/ideas/like-them.tsx
+msgid "The others may have done fewer things of this kind by then."
+msgstr "As pessoas semelhantes talvez tivessem feito menos coisas desse tipo até aquele momento."
 
 #: src/lib/standard-events.ts
 msgid "The payment of an invoice failed."
