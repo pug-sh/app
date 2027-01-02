@@ -158,6 +158,7 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   SHARE_DATES_FIXED: null,
   PROFILE_NOT_FOUND: null,
   FINDING_TOO_LARGE: null,
+  IDEA_TRY_RUNNING: null,
 
   // Never reach the dashboard: it sends no such request, or the server no longer gives the reason.
   INVALID_TILE_CONTENT: null,
