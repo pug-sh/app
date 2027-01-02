@@ -1,14 +1,13 @@
 import { t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useSetAtom } from 'jotai'
 import { type ReactNode, type Ref, useEffect, useId, useState } from 'react'
-import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import BusyLabel from '@/components/busy-label'
 import LoadError from '@/components/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { type Aim, saidKey } from './aims'
+import { type Aim, saidKey, triedFor } from './aims'
 import { LARGE, NOTE, TEXT_BUTTON } from './look'
 import { askForPeopleAtom, type People } from './people'
 import { type NamedEvent, PersonPlaceholder, PersonRow } from './person-row'
@@ -27,9 +26,20 @@ const Held = ({ block, children }: { block: string; children: ReactNode }) => (
 )
 
 // What nobody can say yet, which the large line goes on from.
-const Lead = ({ ideas, name }: { ideas: Idea[]; name?: ReactNode }) => {
-  if (ideas.length === 0) return <Trans>No ideas about this yet. To find one:</Trans>
-  if (!isTooEarly(ideas)) return <Trans>Nothing stands out yet. For a new idea:</Trans>
+const Lead = ({ aim, searching, name }: { aim: Aim<Goal>; searching: boolean; name?: ReactNode }) => {
+  const { ideas, search } = aim
+  if (ideas.length === 0 && !search) return <Trans>No ideas about this yet. To find one:</Trans>
+  if (!isTooEarly(ideas)) {
+    if (!search || !searching) return <Trans>Nothing stands out yet. For a new idea:</Trans>
+    const tried = triedFor(aim)
+    return (
+      <Plural
+        value={tried}
+        one="Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:"
+        other="Nothing stands out yet. Pug tried # things and keeps looking. For a new idea:"
+      />
+    )
+  }
   if (name) return <Trans>Too early to say what leads to “{name}”. Until then:</Trans>
   return <Trans>Too early to say what brings people back. Until then:</Trans>
 }
@@ -37,11 +47,14 @@ const Lead = ({ ideas, name }: { ideas: Idea[]; name?: ReactNode }) => {
 /** Some who got there, with what they did before. It stands large where nobody can say yet what leads there. */
 export const FewPeople = ({
   aim,
+  searching,
   people,
   named,
   heading,
 }: {
   aim: Aim<Goal>
+  // Whether pug looks by itself.
+  searching: boolean
   // Left out before anybody has asked for them.
   people?: People
   named: NamedEvent[]
@@ -68,7 +81,7 @@ export const FewPeople = ({
   }
 
   const name = aim.event && <AimName event={aim.event} goal={aim.goal} />
-  const lead = <Lead ideas={aim.ideas} name={name} />
+  const lead = <Lead aim={aim} searching={searching} name={name} />
   const title = name ? (
     <Trans>Look at how people reached “{name}”</Trans>
   ) : (

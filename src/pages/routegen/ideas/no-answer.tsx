@@ -1,15 +1,15 @@
 import { plural, t } from '@lingui/core/macro'
 import { Plural, Trans } from '@lingui/react/macro'
-import { type ReactNode, type Ref, useId } from 'react'
-import type { Idea, IdeaTest } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { ReactNode, Ref } from 'react'
+import type { Idea, IdeaTest, Search } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
 import { fmtDate } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { type Aim, saidKey } from './aims'
-import { LARGE, NOTE, SMALL_TITLE, UNDER_LARGE } from './look'
+import { type Aim, saidKey, triedFor, writtenIn } from './aims'
+import { LARGE, UNDER_LARGE } from './look'
 import { pileOf } from './piles'
 import { AimName } from './thing-name'
 import { DAY_MS, isEarly, isTooEarly, obstacleHere, type obstacleTo } from './verdicts'
@@ -32,18 +32,11 @@ export const MissedNights = () => (
   </Trans>
 )
 
-/** Ends in no full stop, so a space follows it in Chinese too. */
+/** The last thing in its paragraph. It ends in no full stop, so a sentence behind it would seem to belong to it. */
 export const ConsentLink = () => (
-  <>
-    <a
-      href={CONSENT_DOCS_URL}
-      target="_blank"
-      rel="noreferrer"
-      className="text-link hover:underline underline-offset-4"
-    >
-      <Trans>How consent works</Trans>
-    </a>{' '}
-  </>
+  <a href={CONSENT_DOCS_URL} target="_blank" rel="noreferrer" className="text-link hover:underline underline-offset-4">
+    <Trans>How consent works</Trans>
+  </a>
 )
 
 /** Why nobody at all counts for an idea about coming back. */
@@ -57,8 +50,9 @@ export const WhyNobody = ({ obstacle }: { obstacle: NonNullable<ReturnType<typeo
     <>
       <Trans>Pug can't tell who comes back here, because visitors haven't accepted cookies.</Trans>
       {sentenceGap()}
-      <ConsentLink />
       <Trans>What they do on the same day can still be tested.</Trans>
+      {sentenceGap()}
+      <ConsentLink />
     </>
   )
 }
@@ -92,72 +86,106 @@ export const HowFew = ({
 }
 
 // When to look again, where pug expects an answer on a day.
-const expectedDay = (tests: IdeaTest[], now: Date) => {
+export const expectedDay = (tests: IdeaTest[], now: Date) => {
   const expected = tests.map(({ comparison }) => tsToDate(comparison?.expectedTime)?.getTime() ?? 0)
   const soonest = Math.min(...expected.filter(time => time > now.getTime()))
   return Number.isFinite(soonest) ? fmtDate(new Date(soonest)) : undefined
 }
 
-const EveryNight = () => <Trans>Pug tests your ideas again every night, and answers once there are enough.</Trans>
+export const EveryNight = () => (
+  <Trans>Pug tests your ideas again every night, and answers once there are enough.</Trans>
+)
 
-const WhyEarly = ({ tests, name }: { tests: IdeaTest[]; name?: ReactNode }) => {
-  // An idea about a new event is tested from its first day on, so the others say more about the project.
-  const widest = tests.reduce((most, test) => (test.arrivalCount > most.arrivalCount ? test : most))
-
-  let why: ReactNode
-  if (isEarly(widest)) why = <HowFew test={widest} name={name} />
-  else if (name) why = <Trans>Too few visitors have done any of these so far.</Trans>
-  else why = <Trans>Too few people have done any of these so far.</Trans>
-
-  return (
-    <>
-      {!name && widest.cookielessCount > widest.arrivalCount && (
-        <>
-          <Trans>
-            Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here.
-          </Trans>
-          {sentenceGap()}
-          <ConsentLink />
-        </>
-      )}
-      {why}
-    </>
+/**
+ * Whom the numbers about coming back leave out, where that is most of who came. It is never so for a goal, which counts
+ * them among the others.
+ */
+export const OnlyOthers = ({
+  counts: { arrivalCount, cookielessCount },
+  className,
+}: {
+  counts: Pick<IdeaTest | Search, 'arrivalCount' | 'cookielessCount'>
+  className?: string
+}) =>
+  cookielessCount > arrivalCount && (
+    <p className={className}>
+      <Trans>
+        Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here.
+      </Trans>
+      {sentenceGap()}
+      <ConsentLink />
+    </p>
   )
+
+/** An idea about a new event is tested from its first day on, so the others say more about the project. */
+export const widestOf = (tests: IdeaTest[]) =>
+  tests.reduce((most, test) => (test.arrivalCount > most.arrivalCount ? test : most))
+
+/** How little the widest of a project's tests has to go by. */
+export const WhyEarly = ({ test, name }: { test: IdeaTest; name?: ReactNode }) => {
+  if (isEarly(test)) return <HowFew test={test} name={name} />
+  return name ? (
+    <Trans>Too few visitors have done any of these so far.</Trans>
+  ) : (
+    <Trans>Too few people have done any of these so far.</Trans>
+  )
+}
+
+/** Whether some of a project's own ideas have a test that is older than it should be. */
+export const missesTests = (aim: Aim<Goal>, nightly: boolean, now: Date) => {
+  const written = writtenIn(aim)
+  return written.some(({ test }) => test) && missesNights(written, nightly, now)
 }
 
 /** What stands large where nothing is worth trying, or nobody can say so yet. */
 export const NoAnswer = ({
   aim,
   nightly,
+  searching,
+  isToldBeside,
   now,
   heading,
 }: {
   aim: Aim<Goal>
   nightly: boolean
+  // Whether pug looks by itself.
+  searching: boolean
+  // Whether it says beside this why it is too early, and until when.
+  isToldBeside: boolean
   now: Date
   heading: Ref<HTMLHeadingElement>
 }) => {
-  const { ideas, event, goal } = aim
+  const { ideas, event, goal, search } = aim
   const name = event && <AimName event={event} goal={goal} />
   const tests = ideas.flatMap(({ test }) => test ?? [])
-  const obstacle = obstacleHere(ideas)
+  const obstacle = obstacleHere(aim)
   const day = expectedDay(tests, now)
+  const misses = !isToldBeside && missesTests(aim, nightly, now)
 
   let title: ReactNode
   let text: ReactNode
-  if (tests.length === 0) {
+  let leftOut: ReactNode
+  if (tests.length === 0 && !search) {
     title = <Trans>None of these has been tested yet</Trans>
     text = nightly && t({ message: 'Pug does it tonight.', context: 'several ideas' })
   } else if (!isTooEarly(ideas)) {
     // Whatever nobody can say yet may be worth trying after all.
     const notWorth = ideas.filter(idea => pileOf(idea) === 'notWorth').length
     title = <Trans>Nothing stands out yet</Trans>
-    text =
-      notWorth > 0 &&
-      plural(notWorth, {
-        one: "Pug tested # thing that people do here. It isn't worth trying so far.",
-        other: 'Pug tested # things that people do here. None of them is worth trying so far.',
+    if (search && searching) {
+      const tried = triedFor(aim)
+      text = plural(tried, {
+        one: 'Pug tried # thing and keeps looking.',
+        other: 'Pug tried # things and keeps looking.',
       })
+    } else {
+      text =
+        notWorth > 0 &&
+        plural(notWorth, {
+          one: "Pug tested # thing that people do here. It isn't worth trying so far.",
+          other: 'Pug tested # things that people do here. None of them is worth trying so far.',
+        })
+    }
   } else if (obstacle?.is === 'cookieless') {
     title = <Trans>Pug can't say what brings people back here</Trans>
     text = <WhyNobody obstacle={obstacle} />
@@ -167,15 +195,19 @@ export const NoAnswer = ({
     ) : (
       <Trans>Too early to say what brings people back</Trans>
     )
-    text = obstacle ? (
-      <WhyNobody obstacle={obstacle} />
-    ) : (
-      <>
-        <WhyEarly tests={tests} name={name} />
-        {sentenceGap()}
-        {nightly && (day ? t`Pug can probably say more around ${day}.` : <EveryNight />)}
-      </>
-    )
+    if (!isToldBeside && obstacle) {
+      text = <WhyNobody obstacle={obstacle} />
+    } else if (!isToldBeside) {
+      const widest = widestOf(tests)
+      text = (
+        <>
+          <WhyEarly test={widest} name={name} />
+          {sentenceGap()}
+          {nightly && (day ? t`Pug can probably say more around ${day}.` : <EveryNight />)}
+        </>
+      )
+      leftOut = <OnlyOthers counts={widest} />
+    }
   }
 
   return (
@@ -183,62 +215,17 @@ export const NoAnswer = ({
       <h2 ref={heading} tabIndex={-1} className={LARGE}>
         <span key={saidKey(aim)}>{title}</span>
       </h2>
-      <div className={cn('space-y-2.5', UNDER_LARGE)}>
-        {text && <p key={saidKey(aim)}>{text}</p>}
-        {tests.length > 0 && missesNights(ideas, nightly, now) && (
-          <p>
-            <MissedNights />
-          </p>
-        )}
-      </div>
+      {(text || misses) && (
+        <div className={cn('space-y-2.5', UNDER_LARGE)}>
+          {text && <p key={saidKey(aim)}>{text}</p>}
+          {leftOut}
+          {misses && (
+            <p>
+              <MissedNights />
+            </p>
+          )}
+        </div>
+      )}
     </>
-  )
-}
-
-/** The same beside something else that stands large until then, with the day first. */
-export const WhenMore = ({ aim, nightly, now }: { aim: Aim<Goal>; nightly: boolean; now: Date }) => {
-  const { ideas, event, goal } = aim
-  const titleId = useId()
-  const tests = ideas.flatMap(({ test }) => test ?? [])
-  const obstacle = obstacleHere(ideas)
-
-  let when: ReactNode
-  let why: ReactNode
-  if (tests.length === 0) {
-    when = nightly && <Trans>Tonight</Trans>
-    why = <Trans>Pug hasn't tested your ideas yet.</Trans>
-  } else if (obstacle) {
-    why = <WhyNobody obstacle={obstacle} />
-  } else {
-    const day = nightly && expectedDay(tests, now)
-    when = day && <Trans>Around {day}</Trans>
-    why = (
-      <>
-        <WhyEarly tests={tests} name={event && <AimName event={event} goal={goal} />} />
-        {nightly && !day && (
-          <>
-            {sentenceGap()}
-            <EveryNight />
-          </>
-        )}
-      </>
-    )
-  }
-
-  return (
-    <section aria-labelledby={titleId}>
-      <h3 id={titleId} className={SMALL_TITLE}>
-        <Trans>When Pug can say more</Trans>
-      </h3>
-      <div key={saidKey(aim)} className="mt-2 space-y-2">
-        {when && <p className="text-sm">{when}</p>}
-        <p className={NOTE}>{why}</p>
-        {tests.length > 0 && missesNights(ideas, nightly, now) && (
-          <p className={NOTE}>
-            <MissedNights />
-          </p>
-        )}
-      </div>
-    </section>
   )
 }

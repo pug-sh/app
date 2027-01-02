@@ -43,8 +43,8 @@ export const LikeThem = ({ event, sameKind }: { event?: EventFilter; sameKind: b
   </>
 )
 
-// Why the others were only as active, although the event has others of its kind.
-export const whyOnlyActive = (event?: EventFilter) => {
+// What to admit where the others were only as active, although the event has others of its kind.
+export const onlyAsActive = (event?: EventFilter) => {
   switch (oneOf(event)) {
     case 'page':
       return t`Hardly anybody opened other pages and not this one, so Pug could only go by how active they were.`
@@ -52,8 +52,9 @@ export const whyOnlyActive = (event?: EventFilter) => {
       return t`Hardly anybody clicked other things and not this, so Pug could only go by how active they were.`
     case 'screen':
       return t`Hardly anybody opened other screens and not this one, so Pug could only go by how active they were.`
+    // Nearly everybody did this, or it came by itself, as one push among others does. The server doesn't say which.
     case 'other':
-      return t`Hardly anybody did other things of this kind and not this, so Pug could only go by how active they were.`
+      return t`The others may have done fewer things of this kind by then.`
     default:
       return undefined
   }

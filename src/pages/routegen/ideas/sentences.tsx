@@ -13,7 +13,7 @@ import { formatOsName } from '@/lib/brand-icons'
 import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { LikeThem, whyOnlyActive } from './like-them'
+import { LikeThem, onlyAsActive } from './like-them'
 import { isReturn, limitOf, OLD_MS, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
@@ -137,8 +137,8 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
   )
 }
 
-// How it goes with those who came after the idea was written down, whom nobody can have looked at before. Once they are
-// enough for an answer, the numbers are theirs.
+// How it goes with those who came after somebody wrote it down, or after pug tried it by itself, whom nobody can have
+// looked at before. Once they are enough for an answer, the numbers are theirs.
 const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
@@ -148,9 +148,7 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     const others = format(before.others)
     return (
       <p>
-        {isReturn(idea)
-          ? t`These are the people who came since the idea was written down on ${day}.`
-          : t`These are the visits since the idea was written down on ${day}.`}
+        {isReturn(idea) ? t`These are the people who came since ${day}.` : t`These are the visits since ${day}.`}
         {sentenceGap()}
         {t`Before that, it was ${did} against ${others}.`}
       </p>
@@ -164,12 +162,12 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     <p>
       {isReturn(idea)
         ? plural(did, {
-            one: `# person did this since the idea was written down on ${day}.`,
-            other: `# people did this since the idea was written down on ${day}.`,
+            one: `# person did this since ${day}.`,
+            other: `# people did this since ${day}.`,
           })
         : plural(did, {
-            one: `This was done in # visit since the idea was written down on ${day}.`,
-            other: `This was done in # visits since the idea was written down on ${day}.`,
+            one: `This was done in # visit since ${day}.`,
+            other: `This was done in # visits since ${day}.`,
           })}
       {sentenceGap()}
       {needed
@@ -241,7 +239,7 @@ export const Sentences = ({
   const told = shares && { shares, format, result }
   // Keen people can only make an idea look better than it is.
   const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
-  const onlyActive = looksGood && !sameKind && whyOnlyActive(event)
+  const onlyActive = looksGood && !sameKind && onlyAsActive(event)
   const times = verdict === Verdict.NOT_THROUGHOUT && comparison && notThroughout(comparison)
   const limit = limitOf(idea)
   return (

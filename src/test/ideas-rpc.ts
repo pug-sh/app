@@ -11,4 +11,7 @@ export const ideasRPC = {
   test: vi.fn(),
   // Nobody, for the tests that are about something else.
   listJourneys: vi.fn((): Promise<unknown> => Promise.resolve({ journeys: [], nextPageToken: '' })),
+  // Nothing, as where pug doesn't look by itself.
+  listSearches: vi.fn((): Promise<unknown> => Promise.resolve({ searches: [], searching: false })),
+  get: vi.fn(),
 }

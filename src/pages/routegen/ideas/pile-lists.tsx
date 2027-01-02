@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { Plural, Trans } from '@lingui/react/macro'
 import { type ReactNode, type Ref, useId, useState } from 'react'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
@@ -16,7 +16,8 @@ const NAME = cn(
 const MOST_TO_TRY = 3
 const MOST_NAMES = 5
 
-const REASONS: Reason[] = ['same', 'less', 'usual', 'step', 'needed']
+// What leads away comes last: nobody wants to push that, and of what pug tries for an order it can be half.
+const REASONS: Reason[] = ['same', 'usual', 'step', 'needed', 'less']
 
 // Why so many things aren't worth pushing, beside their names. What a goal needs says so, or somebody would take the
 // cart away.
@@ -126,7 +127,11 @@ const List = ({
   if (things.length === 0) return null
 
   const short = isOpen ? undefined : shortListOf(things, { most, large })
+  const names = short?.names ?? things
   const more = short?.more ?? 0
+  let label = t`${more} more`
+  if (isOpen) label = t`Show fewer`
+  else if (names.length === 0) label = plural(more, { one: '# thing', other: '# things' })
   const parts = REASONS.map(reason => ({ reason, those: things.filter(thing => thing.reason === reason) }))
   return (
     <section aria-labelledby={titleId}>
@@ -149,7 +154,7 @@ const List = ({
           )}
         </div>
       ) : (
-        <Names things={short?.names ?? things} large={large} onShow={onShow} />
+        names.length > 0 && <Names things={names} large={large} onShow={onShow} />
       )}
       {(isOpen || more > 0) && (
         <button
@@ -158,12 +163,12 @@ const List = ({
           onClick={() => setIsOpen(was => !was)}
           className={cn(TEXT_BUTTON, 'mt-1.5 print:hidden')}
         >
-          {isOpen ? t`Show fewer` : t`${more} more`}
+          {label}
         </button>
       )}
-      {short && why && (
-        <p key={short.names.length} className={cn(NOTE, 'mt-2')}>
-          {why('same', short.names.length)}
+      {short && names.length > 0 && why && (
+        <p key={names.length} className={cn(NOTE, 'mt-2')}>
+          {why('same', names.length)}
         </p>
       )}
     </section>

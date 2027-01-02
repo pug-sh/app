@@ -340,6 +340,22 @@ msgstr "{app} просит разрешения работать в Pug от в�
 msgid "{app} went to the background"
 msgstr "Приложение «{app}» свёрнуто"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug can't say yet how many it takes.} other {# new visitors so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, one {Пока # новый посетитель. Pug ещё не может сказать, сколько их нужно.} few {Пока # новых посетителя. Pug ещё не может сказать, сколько их нужно.} many {Пока # новых посетителей. Pug ещё не может сказать, сколько их нужно.} other {Пока # нового посетителя. Pug ещё не может сказать, сколько их нужно.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug needs at most {needed} for its first answer.} other {# new visitors so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, one {Пока # новый посетитель. Pug нужно не больше {needed} для первого ответа.} few {Пока # новых посетителя. Pug нужно не больше {needed} для первого ответа.} many {Пока # новых посетителей. Pug нужно не больше {needed} для первого ответа.} other {Пока # нового посетителя. Pug нужно не больше {needed} для первого ответа.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug can't say yet how many it takes.} other {# visits so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, one {Пока # визит. Pug ещё не может сказать, сколько их нужно.} few {Пока # визита. Pug ещё не может сказать, сколько их нужно.} many {Пока # визитов. Pug ещё не может сказать, сколько их нужно.} other {Пока # визита. Pug ещё не может сказать, сколько их нужно.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug needs at most {needed} for its first answer.} other {# visits so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, one {Пока # визит. Pug нужно не больше {needed} для первого ответа.} few {Пока # визита. Pug нужно не больше {needed} для первого ответа.} many {Пока # визитов. Pug нужно не больше {needed} для первого ответа.} other {Пока # визита. Pug нужно не больше {needed} для первого ответа.}}"
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "{arrivals, plural, one {Of the # new person since {day}, {reached} came back in their second week.} other {Of the # new people since {day}, {reached} came back in their second week.}}"
 msgstr "{arrivals, plural, one {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} few {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} many {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} other {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.}}"
@@ -702,8 +718,8 @@ msgid "{did, plural, one {# person did it so far.} other {# people did it so far
 msgstr "{did, plural, one {Это пока сделал # человек.} few {Это пока сделали # человека.} many {Это пока сделали # человек.} other {Это пока сделали # человека.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {# person did this since the idea was written down on {day}.} other {# people did this since the idea was written down on {day}.}}"
-msgstr "{did, plural, one {С {day}, когда идею записали, это сделал # человек.} few {С {day}, когда идею записали, это сделали # человека.} many {С {day}, когда идею записали, это сделали # человек.} other {С {day}, когда идею записали, это сделали # человека.}}"
+msgid "{did, plural, one {# person did this since {day}.} other {# people did this since {day}.}}"
+msgstr "{did, plural, one {С {day} это сделал # человек.} few {С {day} это сделали # человека.} many {С {day} это сделали # человек.} other {С {day} это сделали # человека.}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {It was done in # visit so far, it takes about {needed}, around {day}.} other {It was done in # visits so far, it takes about {needed}, around {day}.}}"
@@ -718,8 +734,8 @@ msgid "{did, plural, one {It was done in # visit so far.} other {It was done in 
 msgstr "{did, plural, one {Это пока сделали в # визите.} few {Это пока сделали в # визитах.} many {Это пока сделали в # визитах.} other {Это пока сделали в # визита.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {This was done in # visit since the idea was written down on {day}.} other {This was done in # visits since the idea was written down on {day}.}}"
-msgstr "{did, plural, one {С {day}, когда идею записали, это сделали в # визите.} few {С {day}, когда идею записали, это сделали в # визитах.} many {С {day}, когда идею записали, это сделали в # визитах.} other {С {day}, когда идею записали, это сделали в # визита.}}"
+msgid "{did, plural, one {This was done in # visit since {day}.} other {This was done in # visits since {day}.}}"
+msgstr "{did, plural, one {С {day} это сделали в # визите.} few {С {day} это сделали в # визитах.} many {С {day} это сделали в # визитах.} other {С {day} это сделали в # визита.}}"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -1076,6 +1092,10 @@ msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещ
 msgid "{more, plural, one {# other} other {# others}}"
 msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещё #}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{more, plural, one {# thing} other {# things}}"
+msgstr "{more, plural, one {# действие} few {# действия} many {# действий} other {# действия}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -1286,6 +1306,10 @@ msgstr "{onward, plural, other {Продолжились: {wentOn} ({share})}}"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{others, plural, one {# other with 15+ visitors} other {# others with 15+ visitors}}"
 msgstr "{others, plural, =1 {ещё # (15+ посетителей)} one {ещё # (у каждого 15+ посетителей)} few {ещё # (у каждого 15+ посетителей)} many {ещё # (у каждого 15+ посетителей)} other {ещё # (у каждого 15+ посетителей)}}"
+
+#: src/pages/routegen/ideas/details.tsx
+msgid "{others, plural, one {Pug tried this by itself, along with # other thing.} other {Pug tried this by itself, along with # other things.}}"
+msgstr "{others, plural, one {Pug проверил это сам, вместе с ещё # действием.} few {Pug проверил это сам, вместе с ещё # действиями.} many {Pug проверил это сам, вместе с ещё # действиями.} other {Pug проверил это сам, вместе с ещё # действия.}}"
 
 #: src/App.tsx
 msgid "{others, plural, one {You joined {name} and # more organization.} other {You joined {name} and # more organizations.}}"
@@ -1723,6 +1747,14 @@ msgstr "{total}с"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, one {# свойство} few {# свойства} many {# свойств} other {# свойства}}"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "{tried, plural, one {Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:} other {Nothing stands out yet. Pug tried # things and keeps looking. For a new idea:}}"
+msgstr "{tried, plural, one {Пока ничего не выделяется. Pug проверил # действие и продолжает искать. Чтобы найти новую идею:} few {Пока ничего не выделяется. Pug проверил # действия и продолжает искать. Чтобы найти новую идею:} many {Пока ничего не выделяется. Pug проверил # действий и продолжает искать. Чтобы найти новую идею:} other {Пока ничего не выделяется. Pug проверил # действия и продолжает искать. Чтобы найти новую идею:}}"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{tried, plural, one {Pug tried # thing and keeps looking.} other {Pug tried # things and keeps looking.}}"
+msgstr "{tried, plural, one {Pug проверил # действие и продолжает искать.} few {Pug проверил # действия и продолжает искать.} many {Pug проверил # действий и продолжает искать.} other {Pug проверил # действия и продолжает искать.}}"
 
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
@@ -3555,7 +3587,7 @@ msgstr "Убрать беседу в архив"
 msgid "Area"
 msgstr "Область"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Around {day}"
 msgstr "Примерно к {day}"
 
@@ -4065,6 +4097,10 @@ msgstr "Надпись на кнопке"
 msgid "by {author}"
 msgstr "автор: {author}"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By {day}"
+msgstr "Не позднее {day}"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "By colour"
 msgstr "По цвету"
@@ -4072,6 +4108,10 @@ msgstr "По цвету"
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgid "By project"
 msgstr "По проектам"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By tomorrow"
+msgstr "К завтрашнему дню"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "bytes"
@@ -5015,6 +5055,10 @@ msgstr "Не удалось загрузить активность."
 msgid "Couldn't load error counts or IP checks."
 msgstr "Не удалось загрузить число ошибок или проверки IP."
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Couldn't load everything about this"
+msgstr "Не удалось загрузить все данные об этом"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "Не удалось загрузить. Хост слишком долго не отвечал."
@@ -5079,6 +5123,10 @@ msgstr "Не удалось загрузить этот запрос"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this visitor's summary."
 msgstr "Не удалось загрузить сводку по этому посетителю."
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Couldn't load what Pug found"
+msgstr "Не удалось загрузить то, что нашёл Pug"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Couldn't load your choice"
@@ -7283,10 +7331,6 @@ msgid "Hardly anybody clicked other things and not this, so Pug could only go by
 msgstr "Почти ни у кого не было других кликов без этого, поэтому Pug мог учесть только то, насколько люди активны."
 
 #: src/pages/routegen/ideas/like-them.tsx
-msgid "Hardly anybody did other things of this kind and not this, so Pug could only go by how active they were."
-msgstr "Почти ни у кого не было других действий такого рода без этого, поэтому Pug мог учесть только то, насколько люди активны."
-
-#: src/pages/routegen/ideas/like-them.tsx
 msgid "Hardly anybody opened other pages and not this one, so Pug could only go by how active they were."
 msgstr "Почти никто не открывал другие страницы, не открыв эту, поэтому Pug мог учесть только то, насколько люди активны."
 
@@ -8387,6 +8431,7 @@ msgstr "Загружайте Pug и отправляйте события чер
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
 #: src/components/skeleton-rows.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/few-people.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
@@ -11154,6 +11199,10 @@ msgstr "Pug запрашивает области доступа (scope) openid,
 msgid "Pug can probably say more around {day}."
 msgstr "Примерно к {day} Pug, вероятно, сможет сказать больше."
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Pug can test this from {day} on."
+msgstr "Начиная с {day} Pug сможет это проверить."
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Pug can't be reached right now"
 msgstr "Pug сейчас недоступен"
@@ -11243,11 +11292,15 @@ msgstr "События в Pug есть с {day}, поэтому в первые 
 msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
 msgstr "Это событие есть в Pug с {day}, поэтому в первые недели новыми выглядят и те, у кого оно было раньше."
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug hasn't looked at this yet."
+msgstr "Pug ещё не изучил это."
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "В последнее время Pug не проверял идеи по ночам, поэтому их числа не меняются, пока кто-нибудь не откроет идею и не проверит её ещё раз."
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Pug hasn't tested your ideas yet."
 msgstr "Pug ещё не проверил ваши идеи."
 
@@ -11272,9 +11325,17 @@ msgid "Pug tests your ideas again every night, and answers once there are enough
 msgstr "Pug каждую ночь заново проверяет ваши идеи и ответит, когда людей наберётся достаточно."
 
 #: src/pages/routegen/ideas/details.tsx
+msgid "Pug tried this by itself."
+msgstr "Pug проверил это сам."
+
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug tries again tonight."
 msgstr "Ночью Pug попробует ещё раз."
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug tries what 100 visitors or more have done, unless nearly everybody does it. There is nothing like that yet."
+msgstr "Pug проверяет то, что сделали 100 посетителей или больше, кроме того, что делают почти все. Такого пока нет."
 
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
@@ -13998,6 +14059,10 @@ msgstr "Изменён порядок списка."
 msgid "The organization this project belongs to"
 msgstr "Организация, которой принадлежит этот проект"
 
+#: src/pages/routegen/ideas/like-them.tsx
+msgid "The others may have done fewer things of this kind by then."
+msgstr "У похожих на них к тому моменту могло быть меньше действий такого рода."
+
 #: src/lib/standard-events.ts
 msgid "The payment of an invoice failed."
 msgstr "Оплата счёта не прошла."
@@ -14184,12 +14249,12 @@ msgid "These apply to every verified domain, including ones verified later. Veri
 msgstr "Эти настройки действуют для всех подтверждённых доменов, включая подтверждённые позже. Сначала подтвердите домен."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the people who came since the idea was written down on {day}."
-msgstr "Здесь только те, кто пришёл с {day}, когда идею записали."
+msgid "These are the people who came since {day}."
+msgstr "Здесь только те, кто пришёл {day} или позже."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the visits since the idea was written down on {day}."
-msgstr "Здесь только визиты с {day}, когда идею записали."
+msgid "These are the visits since {day}."
+msgstr "Здесь только визиты, которые были {day} или позже."
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "These dates hold too many events to list. Pick a shorter time range."
@@ -14900,7 +14965,7 @@ msgstr "Показать или скрыть боковую панель"
 msgid "tone"
 msgstr "оценка"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Tonight"
 msgstr "Ближайшей ночью"
 
@@ -16299,7 +16364,7 @@ msgstr "Когда в последний раз пришло событие бе
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "Если выключено, они не могут создавать организации и не получают свою при регистрации. Администраторы этой организации по-прежнему могут."
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "When Pug can say more"
 msgstr "Когда Pug сможет сказать больше"
 

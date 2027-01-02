@@ -11,7 +11,18 @@ import { ideaHref } from '@/lib/goal-link'
 import { buttonEvent } from '@/test/goal-events'
 import { CALL, globex, goal, HEADERS, have, held, inAcme, suggest } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
-import { chosen, haveEvents, haveIdeas, haveVisitors, large, mount, settle } from '@/test/ideas'
+import {
+  at,
+  chosen,
+  haveEvents,
+  haveIdeas,
+  haveSearches,
+  haveVisitors,
+  large,
+  mount,
+  search,
+  settle,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 
@@ -224,7 +235,21 @@ describe('where the goals could not be read', () => {
     expect(goalsRPC.list).toHaveBeenCalledTimes(2)
   })
 
+  // Without the goals the page is empty, which it isn't without what pug found.
+  it('says that first where nobody knows what Pug found either, and asks for both', async () => {
+    ideasRPC.listSearches.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await mount()
+    expect(screen.getByText(FAILED)).toBeTruthy()
+
+    have(CALL)
+    haveSearches()
+    await retry()
+    expect(chosen()).toBe('Call us')
+    expect(screen.queryByText("Couldn't load what Pug found")).toBeNull()
+  })
+
   it('says only that there are no ideas to who may only look', async () => {
+    haveSearches(search({ arrivalCount: 40n, cookielessCount: 9000n, countingStartTime: at('2025-02-01') }))
     await mount(inAcme(OrgRole.VIEWER))
     expect(screen.getByText('No ideas yet.')).toBeTruthy()
     expect(screen.queryByText(FAILED)).toBeNull()

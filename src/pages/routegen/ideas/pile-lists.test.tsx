@@ -129,12 +129,13 @@ describe('what is not worth pushing', () => {
       SAME,
       'Help read',
       'Open /faq',
-      'People who do this come back less often.',
-      'List sorted',
       'Most new visitors do this anyway.',
       'Product seen',
       "Keep this, your goals need it. It just doesn't bring people back.",
       'Cart filled',
+      // Last, since nobody wants to push that.
+      'People who do this come back less often.',
+      'List sorted',
     ])
   })
 
@@ -156,14 +157,14 @@ describe('what is not worth pushing', () => {
     expect(parts()).toEqual([
       one,
       'Help read',
-      'Visitors who do this reach “Call us” less often.',
-      'List sorted',
       'Most visitors do this anyway.',
       'Product seen',
       "Keep this, it's a step on the way to “Call us”. It just doesn't make the difference.",
       'Form opened',
       "Keep this, it helps with something else. It just doesn't lead to “Call us”.",
       'Cart filled',
+      'Visitors who do this reach “Call us” less often.',
+      'List sorted',
     ])
   })
 
@@ -188,9 +189,9 @@ describe('what is not worth pushing', () => {
       undefined,
       [
         SAME,
-        'People who do these come back less often.',
         'Most new visitors do these anyway.',
         "Keep these, your goals need them. They just don't bring people back.",
+        'People who do these come back less often.',
       ],
       [],
     ],
@@ -199,10 +200,10 @@ describe('what is not worth pushing', () => {
       TO_CALL,
       [
         "Visitors who do these don't reach “Call us” more often than similar visitors.",
-        'Visitors who do these reach “Call us” less often.',
         'Most visitors do these anyway.',
         "Keep these, they're steps on the way to “Call us”. They just don't make the difference.",
         "Keep these, they help with something else. They just don't lead to “Call us”.",
+        'Visitors who do these reach “Call us” less often.',
       ],
       two(name => step(`${name}_opened`, 25n)),
     ],
@@ -223,21 +224,37 @@ describe('what is not worth pushing', () => {
     expect(parts().filter(each => /[.]$/.test(each ?? ''))).toEqual(reasons)
   })
 
-  // A number alone below the title would say nothing.
-  it('has all by their reason at once where each has another one', async () => {
+  // A number alone below the title would say little, and there is room for all.
+  it('has a few by their reason at once where each has another one', async () => {
     haveIdeas(worth('a_done', 9), flat('list_sorted', 30n, Verdict.OTHER_WAY), flat('product_seen', 820n))
     await mount()
     const all = [
-      'People who do this come back less often.',
-      'List sorted',
       'Most new visitors do this anyway.',
       'Product seen',
+      'People who do this come back less often.',
+      'List sorted',
     ]
     expect(parts()).toEqual(all)
     expect(screen.queryByRole('button', { name: /more$|^Show fewer$/ })).toBeNull()
 
     await press('Product seen')
     expect(parts()).toEqual(all)
+  })
+
+  // Of what pug tries for an order, dozens can lead away from it: whoever buys has stopped looking at products.
+  it('is only a number where that holds for many', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'].map(letter => `${letter}_seen`)
+    haveIdeas(worth('a_done', 9), ...names.map(name => flat(name, 30n, Verdict.OTHER_WAY)))
+    await mount()
+    expect(parts()).toEqual([])
+    expect(inList('Not worth pushing').queryByRole('list')).toBeNull()
+
+    await press('6 things')
+    expect(parts()).toHaveLength(7)
+    expect(parts()[0]).toBe('People who do these come back less often.')
+
+    await press('Show fewer')
+    expect(button('6 things').getAttribute('aria-expanded')).toBe('false')
   })
 })
 

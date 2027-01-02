@@ -150,11 +150,11 @@ describe('what each verdict says', () => {
     const earlierComparison = comparison({ reachedShare: 0.4, othersReachedShare: 0.3, restReachedShare: 0.2 })
     expect(people(Verdict.STOPPED_HOLDING_UP, { earlierComparison })).toEqual([
       ...OF_PEOPLE,
-      'These are the people who came since the idea was written down on Aug 1. Before that, it was 40% against 30%.',
+      'These are the people who came since Aug 1. Before that, it was 40% against 30%.',
     ])
     expect(visits(Verdict.STOPPED_HOLDING_UP, { earlierComparison })).toEqual([
       ...OF_VISITS,
-      'These are the visits since the idea was written down on Aug 1. Before that, it was 40% against 30%.',
+      'These are the visits since Aug 1. Before that, it was 40% against 30%.',
     ])
   })
 
@@ -171,32 +171,47 @@ describe('who the others are', () => {
   const PLAN = { ...INTRO, property: 'plan', value: 'pro' }
   const PATH = { property: '$pathname', source: PropertySource.AUTO }
   const PAGE = pageEvent('/pricing', '/pricing/')
+  const hardlyAnybody = (did: string) => `Hardly anybody ${did}, so Pug could only go by how active they were.`
+  const FEWER = 'The others may have done fewer things of this kind by then.'
   const EVENTS = [
-    { is: 'a page', event: PAGE, did: 'had opened as many other pages', few: 'opened other pages and not this one' },
+    {
+      is: 'a page',
+      event: PAGE,
+      did: 'had opened as many other pages',
+      admits: hardlyAnybody('opened other pages and not this one'),
+    },
     {
       is: 'a button',
       event: buttonEvent('Book a call'),
       did: 'had clicked as many other things',
-      few: 'clicked other things and not this',
+      admits: hardlyAnybody('clicked other things and not this'),
     },
     {
       is: 'a screen',
       event: screenEvent('Plans'),
       did: 'had opened as many other screens',
-      few: 'opened other screens and not this one',
+      admits: hardlyAnybody('opened other screens and not this one'),
     },
     // Whoever sends the events without an SDK can have written it so.
     {
       is: 'a screen under its other name',
       event: { kind: 'screen_view', filters: [{ ...INTRO, property: 'screen_name', value: 'Plans' }] },
       did: 'had opened as many other screens',
-      few: 'opened other screens and not this one',
+      admits: hardlyAnybody('opened other screens and not this one'),
     },
     {
       is: 'an event with filters',
       event: { kind: 'lesson_started', filters: [INTRO] },
       did: 'had done as many other things of this kind',
-      few: 'did other things of this kind and not this',
+      admits: FEWER,
+    },
+    // It comes by itself. Whoever got as many others got them at other times, so the server goes by how active they were,
+    // however many others there are.
+    {
+      is: 'one push among others',
+      event: { kind: 'notification_received', filters: [{ ...INTRO, property: 'campaign_id', value: 'welcome' }] },
+      did: 'had done as many other things of this kind',
+      admits: FEWER,
     },
     // Picked as an event, where any operator can stand.
     {
@@ -209,20 +224,20 @@ describe('who the others are', () => {
         ],
       },
       did: 'had opened as many other pages',
-      few: 'opened other pages and not this one',
+      admits: hardlyAnybody('opened other pages and not this one'),
     },
     // Those on another plan opened the same page.
     {
       is: 'a page with something else about it',
       event: { kind: 'page_view', filters: [...PAGE.filters, PLAN] },
       did: 'had done as many other things of this kind',
-      few: 'did other things of this kind and not this',
+      admits: FEWER,
     },
     {
       is: 'a screen with something else about it',
       event: { kind: 'screen_view', filters: [...screenEvent('Plans').filters, PLAN] },
       did: 'had done as many other things of this kind',
-      few: 'did other things of this kind and not this',
+      admits: FEWER,
     },
   ]
   const told = (event: Parameters<typeof reaching>[0], verdict: Verdict, othersSameKind: boolean) =>
@@ -233,10 +248,10 @@ describe('who the others are', () => {
     expect(told(event, Verdict.CANNOT_TELL, true)[1]).toBe(`${LIKE_THEM} and ${did} by then.`)
   })
 
-  it.each(EVENTS)('were only as active where nearly everybody did $is, which it admits', ({ event, few }) => {
-    const admits = `Hardly anybody ${few}, so Pug could only go by how active they were. Part of the difference may just show who is keen.`
-    expect(told(event, Verdict.HOLDS_UP, false).slice(0, 3)).toEqual([...OF_PEOPLE, admits])
-    expect(told(event, Verdict.NOT_THROUGHOUT, false)).toContain(admits)
+  it.each(EVENTS)('were only as active in any way for $is, which it admits', ({ event, admits }) => {
+    const admitted = `${admits} Part of the difference may just show who is keen.`
+    expect(told(event, Verdict.HOLDS_UP, false).slice(0, 3)).toEqual([...OF_PEOPLE, admitted])
+    expect(told(event, Verdict.NOT_THROUGHOUT, false)).toContain(admitted)
   })
 
   // Keen people can only make an idea look better than it is.
@@ -246,7 +261,7 @@ describe('who the others are', () => {
     ['where there were enough others of the kind', PAGE, Verdict.HOLDS_UP, true],
     ['where any event of the name counts', { kind: 'friend_invited' }, Verdict.HOLDS_UP, false],
   ])('admits nothing %s', (_, event, verdict, sameKind) => {
-    expect(told(event, verdict, sameKind).join()).not.toContain('Hardly anybody')
+    expect(told(event, verdict, sameKind).join()).not.toContain('Part of the difference')
   })
 })
 
@@ -284,18 +299,18 @@ describe('what a verdict says besides', () => {
     )
   })
 
-  it('counts who came since the idea was written down', () => {
+  it('counts who did it since it was written down or found', () => {
     const since = (didCount: bigint, neededCount?: bigint) => ({
       laterComparison: comparison({ didCount, neededCount }),
     })
     expect(people(Verdict.NO_DIFFERENCE, since(64n, 400n))[2]).toBe(
-      '64 people did this since the idea was written down on Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
+      '64 people did this since Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
     )
     expect(people(Verdict.NO_DIFFERENCE, since(1n))[2]).toBe(
-      '1 person did this since the idea was written down on Aug 1. Once there are enough of them, the numbers here will be theirs.',
+      '1 person did this since Aug 1. Once there are enough of them, the numbers here will be theirs.',
     )
     expect(visits(Verdict.NO_DIFFERENCE, since(64n, 400n))[2]).toBe(
-      'This was done in 64 visits since the idea was written down on Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
+      'This was done in 64 visits since Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
     )
     // Some came since, and none of them did it yet.
     expect(people(Verdict.NO_DIFFERENCE, since(0n, 400n))).toEqual(OF_PEOPLE)
@@ -316,7 +331,8 @@ describe('what a verdict says besides', () => {
       ...OF_PEOPLE,
       'These numbers are from Sep 2.',
     ])
-    expect(people(Verdict.NO_DIFFERENCE, { comparisonTime: at('2026-09-15') })).toEqual(OF_PEOPLE)
+    // Pug tests what it found by itself once a week, and not always at the same hour.
+    expect(people(Verdict.NO_DIFFERENCE, { comparisonTime: at('2026-09-13') })).toEqual(OF_PEOPLE)
     expect(people(Verdict.NEEDS_MORE_PEOPLE, { comparisonTime: at('2026-09-02') })[1]).toBe(
       'These numbers are from Sep 2.',
     )

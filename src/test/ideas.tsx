@@ -13,7 +13,10 @@ import {
   JourneySchema,
   ListJourneysResponseSchema,
   ListResponseSchema,
+  ListSearchesResponseSchema,
   OutcomeSchema,
+  type Search,
+  SearchSchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -90,6 +93,20 @@ export const ideasAnswer = (ideas: Idea[], init: MessageInitShape<typeof ListRes
   create(ListResponseSchema, { nightlyTestTime: at('2026-09-20'), ...init, ideas })
 
 export const haveIdeas = (...ideas: Idea[]) => ideasRPC.list.mockImplementation(async () => ideasAnswer(ideas))
+
+// What pug tried by itself for coming back, unless it says otherwise, on as many people as an idea is tested on here.
+export const search = (init: MessageInitShape<typeof SearchSchema> = {}) =>
+  create(SearchSchema, {
+    outcome: BACK,
+    searchTime: at('2026-09-18'),
+    arrivalCount: 1000n,
+    triedCount: BigInt(init.finds?.length ?? 0),
+    ...init,
+  })
+export const searchesAnswer = (searches: Search[], searching = true) =>
+  create(ListSearchesResponseSchema, { searches, searching })
+export const haveSearches = (...searches: Search[]) =>
+  ideasRPC.listSearches.mockImplementation(async () => searchesAnswer(searches))
 
 // Somebody whom pug knows by an id alone, unless there is more to say.
 export const person = (

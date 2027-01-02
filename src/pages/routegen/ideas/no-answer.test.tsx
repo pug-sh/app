@@ -108,7 +108,7 @@ it('says once when pug is new, from when on people count', async () => {
 it('says that nobody can be recognized', async () => {
   expect(await read([waiting({ cookielessCount: 900n }), UNTESTED])).toEqual([
     "Pug can't say what brings people back here",
-    "Pug can't tell who comes back here, because visitors haven't accepted cookies. How consent works What they do on the same day can still be tested.",
+    "Pug can't tell who comes back here, because visitors haven't accepted cookies. What they do on the same day can still be tested. How consent works",
   ])
   expect(screen.getByRole('link', { name: 'How consent works' }).getAttribute('href')).toMatch(/^https:\/\/docs\./)
 })
@@ -156,9 +156,11 @@ it('says that too few do them where enough people come', async () => {
 
 it('says whom it leaves out where many come without cookies', async () => {
   const init = { arrivalCount: 84n, reachedCount: 6n, cookielessCount: 900n, countingStartTime: at('2025-02-01') }
-  expect((await read([waiting(init)]))[1]).toMatch(
-    /^Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here. How consent works Of the 84 new people since Jun 22, 6 came back/,
-  )
+  expect(await read([waiting(init)])).toEqual([
+    EARLY,
+    `Of the 84 new people since Jun 22, 6 came back in their second week. ${EVERY_NIGHT}`,
+    "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here. How consent works",
+  ])
 })
 
 it('says the same of a goal, where visits count', async () => {
@@ -189,16 +191,15 @@ it.each([
   expect(`${aboutFresh} ${aboutFew}`).not.toContain('..')
 })
 
-// A full stop there brings its own space, and a link has none.
-it('leaves a space in Chinese after a link alone', async () => {
+// A full stop there brings its own space.
+it('puts no space between sentences in Chinese, nor before a link', async () => {
   speak('zh')
   const few = { arrivalCount: 84n, reachedCount: 6n, countingStartTime: at('2025-02-01') }
   const nobody = (await read([waiting({ cookielessCount: 900n })]))[1]
-  const some = (await read([waiting({ ...few, cookielessCount: 900n })]))[1]
-  const early = (await read([waiting(few)]))[1]
-  expect(nobody).toMatch(/。了解同意机制 同一天/)
-  expect(some).toMatch(/。了解同意机制 \S+以来新来的84人中/)
-  expect([nobody, some, early].join('\n')).not.toContain('。 ')
+  const [, some, others] = await read([waiting({ ...few, cookielessCount: 900n })])
+  expect(nobody).toMatch(/。\S+。了解同意机制$/)
+  expect(some).toMatch(/以来新来的84人中\S+。Pug /)
+  expect(others).toMatch(/。了解同意机制$/)
 })
 
 // A server that was updated this morning hasn't had a night yet.

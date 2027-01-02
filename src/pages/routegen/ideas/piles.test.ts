@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
-import { at, BACK, comparison, idea, reaching, SHARES, test } from '@/test/ideas'
+import { at, BACK, comparison, idea, reaching, SHARES, search, test } from '@/test/ideas'
 import { aimsOf } from './aims'
 import { pilesOf, shortListOf } from './piles'
 
@@ -181,6 +181,61 @@ describe('why something is not worth pushing', () => {
     expect(reasons(ideas, 2)).toEqual({ b: 'needed' })
   })
 
+  // The server knows it of every step on the way, also of those that it never tried.
+  describe('is that a goal needs it, as a server says that looks by itself', () => {
+    const signup = reaching(SIGNUP.event)
+    const order = reaching(ORDER.event)
+    const flat = (id: string, init: Partial<Idea> = {}, outcome = BACK) =>
+      idea({ ...tested(id, Verdict.NO_DIFFERENCE, {}, outcome), ...init })
+    const STEP = flat('step', { stepToGoalIds: ['g2'] })
+    type Rest = { ideas?: Idea[]; has?: typeof goals | null }
+    // It has looked into all three, and found these for the one.
+    const reasonsOf = (outcome: typeof BACK, finds: Idea[], { ideas = [], has = goals }: Rest = {}) => {
+      const searched = (to: typeof BACK, outcomeGoalId = '') =>
+        search({ outcome: to, outcomeGoalId, finds: to === outcome ? finds : [] })
+      const aims = aimsOf(ideas, has, true, [searched(BACK), searched(signup, 'g1'), searched(order, 'g2')])
+      const { notWorth } = pilesOf(aims[[BACK, signup, order].indexOf(outcome)], aims)
+      return Object.fromEntries(notWorth.map(({ idea: { id }, reason }) => [id, reason]))
+    }
+
+    it('of a step on the way, and of what is worth trying for it', () => {
+      const leads = flat('leads', { holdsUpForGoalIds: ['g1'] })
+      expect(reasonsOf(BACK, [flat('plain'), STEP, leads])).toEqual({ plain: 'same', step: 'needed', leads: 'needed' })
+    })
+
+    it('but not of a step to what this is about', () => {
+      const own = flat('own', { stepToGoalIds: ['g2'], outcomeGoalId: 'g2' }, order)
+      const both = flat('both', { stepToGoalIds: ['g2', 'g1'], outcomeGoalId: 'g2' }, order)
+      const returns = flat('returns', { holdsUpForSecondWeekReturn: true }, order)
+      expect(reasonsOf(order, [own, both, returns])).toEqual({ own: 'same', both: 'needed', returns: 'needed' })
+    })
+
+    // It keeps its id, and pug hasn't looked into the event that took the place of the other.
+    it('but not of a goal that is another event since', () => {
+      const has = [SIGNUP, { id: 'g2', event: buttonEvent('Book') }]
+      expect(reasonsOf(BACK, [STEP], { has })).toEqual({ step: 'same' })
+      expect(reasonsOf(BACK, [STEP], { has: [SIGNUP] })).toEqual({ step: 'same' })
+    })
+
+    it('also where the goals could not be read', () => {
+      expect(reasonsOf(BACK, [STEP], { has: null })).toEqual({ step: 'needed' })
+    })
+
+    // Somebody wrote it down, and pug tests that at once.
+    it('or as an idea says since', () => {
+      const ideas = [tested('since', Verdict.HOLDS_UP, {}, order)]
+      expect(reasonsOf(BACK, [flat('since')], { ideas })).toEqual({ since: 'needed' })
+    })
+  })
+
+  it('goes by everybody who did it, and not by those alone that were compared', () => {
+    const ideas = [
+      tested('a', Verdict.NO_DIFFERENCE, { ...did(100n), didCount: 510n }),
+      tested('b', Verdict.NO_DIFFERENCE, { ...did(900n), didCount: 490n }),
+    ]
+    expect(reasons(ideas)).toEqual({ a: 'usual', b: 'same' })
+  })
+
   // No goal needs what leads to an event that is none.
   it('has nothing to do with an event that is no goal', () => {
     const ideas = [
@@ -236,6 +291,13 @@ describe('the names on the page', () => {
   // A name can't do without that one.
   it('are no list where each has another reason', () => {
     expect(short([tested('c', Verdict.OTHER_WAY)])).toBeUndefined()
+  })
+
+  // Of 60 things that pug tried for an order, half can lead away from it.
+  it('are none, and only a number, where many have another reason each', () => {
+    const away = ['a', 'b', 'c', 'd'].map(id => tested(id, Verdict.OTHER_WAY))
+    expect(short(away)).toEqual([[], 4])
+    expect(short(away.slice(1))).toBeUndefined()
   })
 
   // Or it would be gone from its list by the press that showed it.

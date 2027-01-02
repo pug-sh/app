@@ -25,21 +25,23 @@ import { startType } from '../goals/choice-pickers'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
 import { sameEvent } from '../goals/same-event'
 import { readShown, showInAddress } from './address'
-import { type Aim, aimOf, aimsOf, choicesOf, digestOf, linkedIn, startAim } from './aims'
+import { type Aim, aimOf, aimsOf, choicesOf, digestOf, isToBeSearched, linkedIn, startAim, writtenIn } from './aims'
 import { AskForGoal } from './ask-for-goal'
 import { FewPeople } from './few-people'
 import { IdeaForm } from './idea-form'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
-import { isRecent, NoAnswer, WhenMore } from './no-answer'
+import { isRecent, NoAnswer } from './no-answer'
 import { OneThing } from './one-thing'
 import { askForPeopleAtom, usePeople } from './people'
 import { ideasPrefsAtom } from './picked.atoms'
 import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
-import { useRecognized } from './recognized'
+import { sendsScreens, useRecognized } from './recognized'
+import { loadSearchesAtom, searchesAtom } from './searches.atoms'
 import { EventName } from './thing-name'
 import { useIsHere } from './use-is-here'
-import { isReturn, isTooEarly, obstacleHere } from './verdicts'
+import { areMostlyCookieless, isReturn, isTooEarly, obstacleHere } from './verdicts'
+import { WhenMore } from './when-more'
 
 const BLOCK = 'max-w-full bg-muted-foreground/15'
 
@@ -96,6 +98,7 @@ const Ideas = ({
   given,
   canWrite,
   nightly,
+  searching,
   now,
 }: {
   // What somebody can want more of, and which of it the page opens with.
@@ -111,6 +114,8 @@ const Ideas = ({
   given?: EventFilter
   canWrite: boolean
   nightly: boolean
+  // Whether pug looks for some by itself.
+  searching: boolean
   now: Date
 }) => {
   const goals = read ?? []
@@ -139,7 +144,7 @@ const Ideas = ({
   }
 
   // What an idea is about can't be its own result.
-  const isItself = ({ event, ideas }: Aim<Goal>) => !!event && sameEvent(event, given) && ideas.length === 0
+  const isItself = (aim: Aim<Goal>) => !!aim.event && sameEvent(aim.event, given) && writtenIn(aim).length === 0
   if (canWrite && !picked && known.every(isItself)) {
     return (
       <AskForGoal
@@ -168,10 +173,15 @@ const Ideas = ({
   const isShownOpen = isOpen && !!linked
   const people = peopleOf(aim)
   // Pug shows nobody who came without cookies.
-  const hasNobody = obstacleHere(aim.ideas)?.is === 'cookieless' || people?.journeys?.length === 0
+  const isCookieless = obstacleHere(aim)?.is === 'cookieless'
+  const hasNobody = isCookieless || people?.journeys?.length === 0
   const isUnknown = !people?.journeys && !people?.failed
   const isWriting = canWrite && (!!started || (things.length === 0 && (hasNobody || (isUnknown && hadForm))))
   const showsPeople = !isWriting && !large && !hasNobody
+  // When pug can say more stands beside everything where it looks by itself, or the lists would move up once somebody
+  // opens one of them.
+  const isEarly = isTooEarly(aim.ideas) && (!!aim.search || (showsPeople && things.length > 0))
+  const saysWhen = piles.worth.length === 0 && !isCookieless && (isEarly || isToBeSearched(aim, searching))
   // What closing the form leads to. Where that has nothing to show it would only open again.
   const behind = known.includes(aim) ? aim : (known.find(({ key }) => key === start) ?? known.at(0))
   const isBehind = !!behind && (behind.ideas.length > 0 || !!peopleOf(behind)?.journeys?.length)
@@ -248,6 +258,7 @@ const Ideas = ({
           if (!isShownOpen) trackFeature({ featureId: 'ideas.how', featureName: 'See how Pug knows' })
           showInAddress(large.idea.id, !isShownOpen)
         }}
+        isToldBeside={saysWhen}
         nightly={nightly}
         now={now}
         heading={heading}
@@ -265,13 +276,16 @@ const Ideas = ({
       <FewPeople
         key={aim.key}
         aim={aim}
+        searching={searching}
         people={people}
-        named={[...aims.flatMap(({ ideas }) => ideas), ...goals]}
+        named={[...aims.flatMap(({ ideas }) => ideas.filter(({ displayName }) => displayName)), ...goals]}
         heading={heading}
       />
     )
-  } else if (things.length > 0) {
-    place = <NoAnswer aim={aim} nightly={nightly} now={now} heading={heading} />
+  } else {
+    place = (
+      <NoAnswer aim={aim} nightly={nightly} searching={searching} isToldBeside={saysWhen} now={now} heading={heading} />
+    )
   }
 
   return (
@@ -315,11 +329,7 @@ const Ideas = ({
             piles={piles}
             aim={aim}
             large={isWriting ? undefined : large}
-            first={
-              showsPeople &&
-              things.length > 0 &&
-              isTooEarly(aim.ideas) && <WhenMore aim={aim} nightly={nightly} now={now} />
-            }
+            first={saysWhen && <WhenMore aim={aim} nightly={nightly} searching={searching} now={now} />}
             onShow={show}
             onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
             writeButton={writeButton}
@@ -332,8 +342,10 @@ const Ideas = ({
 
 const ProjectIdeas = () => {
   const found = useAtomValue(ideasAtom)
+  const tried = useAtomValue(searchesAtom)
   const goals = useAtomValue(goalsAtom)?.goals
   const load = useSetAtom(loadIdeasAtom)
+  const loadSearches = useSetAtom(loadSearchesAtom)
   const askForPeople = useSetAtom(askForPeopleAtom)
   const loadGoals = useSetAtom(loadGoalNamesAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
@@ -342,30 +354,41 @@ const ProjectIdeas = () => {
   const canWrite = useCan()('create', 'idea')
   const [givenEvent] = useState(readGivenEvent)
   const given = canWrite ? givenEvent : undefined
-  // Whether both have answered or failed. The goals name what the ideas are about, so the ideas wait for them.
+  // Whether all have answered or failed. The goals name what the ideas are about, and what pug tried by itself stands
+  // among them, so the ideas wait for both.
   const [settled, setSettled] = useState(false)
   const [retrying, setRetrying] = useState(false)
   // Once the page is up it stays, or it would be gone under someone's hands while something is asked for again.
   const [wasReady, setWasReady] = useState(false)
   const { ids } = readShown(useSearch())
 
-  const ideas = goals || settled ? found?.ideas : null
+  const ideas = (goals && tried) || settled ? found?.ideas : null
+  const { searches = [], searching = false } = tried ?? {}
   const peopleOf = usePeople()
   const [peopleThen] = useState(() => peopleOf)
-  const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn))
-  const known = ideas && aimsOf(ideas, goals ?? [], recognizes !== false)
+  // A search counts who can be recognized, except in a project's first weeks. An app keeps the choice whatever that
+  // says, and so does an idea about it.
+  const forReturn = { ideas: [], search: searches.find(isReturn) }
+  const isCounted = !!forReturn.search && obstacleHere(forReturn)?.is !== 'new'
+  const isInDoubt = !!ideas && !ideas.some(isReturn)
+  const lately = useRecognized(events, canWrite && isInDoubt && !isCounted)
+  const recognizes = isInDoubt && areMostlyCookieless(forReturn) ? sendsScreens(events) : lately
+  const known = ideas && aimsOf(ideas, goals, recognizes !== false, searches)
   // Not knowing the goals isn't the same as having none, and the page would ask for a first one.
   const lacksGoals = canWrite && !goals && known?.length === 0
   const aims = lacksGoals ? null : known
-  const isApp = startType(events ?? undefined) === 'event'
+  const choices = choicesOf(aims ?? [], canWrite)
   // What a link leads to is there already, whatever the page was left with.
-  const opening =
-    linkedIn(aims ?? [], ids)?.aim ?? startAim(choicesOf(aims ?? [], canWrite), { last, isApp, except: given })
+  const openingIn = (isApp: boolean) =>
+    linkedIn(aims ?? [], ids)?.aim ?? startAim(choices, { last, isApp, except: given })
+  const opening = openingIn(startType(events ?? undefined) === 'event')
+  // Only what the project sends can tell them apart then, or whether that is a choice.
+  const isUndecided = !events && (openingIn(true) !== openingIn(false) || (recognizes === null && !opening?.event))
   // Without ideas the page goes by what the project sends, and one about coming back by whether pug can tell. That was
   // counted before where the page showed some already, as on the way back from somebody's visit.
   const isBare = canWrite && (!!given || !opening?.ideas.length)
   const hadSome = !!opening && !!peopleThen(opening)?.journeys?.length
-  const canOpen = !isBare || (!!events && (recognizes !== null || !!opening?.event || hadSome))
+  const canOpen = !isUndecided && (!isBare || (!!events && (recognizes !== null || !!opening?.event || hadSome)))
   const people = opening && peopleOf(opening)
   const waitsForPeople = isBare && !given && !!opening && !people?.journeys && !people?.failed
   const shown = wasReady || (canOpen && !waitsForPeople) ? aims : null
@@ -375,13 +398,14 @@ const ProjectIdeas = () => {
   const asksAhead = canWrite && !wasReady && !!events && opening?.ideas.length === 0 && !people
 
   useEffect(() => {
-    void Promise.all([load(), loadGoals()]).then(() => setSettled(true))
-  }, [load, loadGoals])
+    void Promise.all([load(), loadSearches(), loadGoals()]).then(() => setSettled(true))
+  }, [load, loadSearches, loadGoals])
   useEffect(dropGivenEvent, [])
   // What the project sends decides how the form opens, so that is read before anyone asks for it.
+  const needsEvents = canWrite || isUndecided || recognizes === null
   useEffect(() => {
-    if (canWrite) void readEvents()
-  }, [canWrite, readEvents])
+    if (needsEvents) void readEvents()
+  }, [needsEvents, readEvents])
   useEffect(() => {
     if (isReady) setWasReady(true)
   }, [isReady])
@@ -398,17 +422,18 @@ const ProjectIdeas = () => {
     setRetrying(true)
     // First the goals, if those failed too, since they name what the ideas are about.
     if (!goals) await loadGoals()
-    if (found?.failed) await load()
+    await Promise.all([found?.failed && load(), tried?.failed && loadSearches()])
     setRetrying(false)
   }
 
   const now = new Date()
   const isMissing = !!found && !found.available
   const isEmpty = isReady && !opening && !canWrite
-  const centerEmpty = isEmpty && !found?.failed && !isMissing
+  const centerEmpty = isEmpty && !found?.failed && !tried?.failed && !isMissing
   let failure: string | undefined
   if (found?.failed) failure = t`Couldn't load the ideas`
   else if (lacksGoals) failure = t`Couldn't load the goals`
+  else if (tried?.failed && !isMissing) failure = t`Couldn't load what Pug found`
 
   return (
     <Page
@@ -424,7 +449,7 @@ const ProjectIdeas = () => {
       <div className={centerEmpty ? undefined : 'max-w-4xl'}>
         {failure && <LoadError message={failure} retry={retry} disabled={retrying} className="mb-6" />}
         {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading />}
-        {isEmpty && <NoIdeas />}
+        {isEmpty && !tried?.failed && <NoIdeas />}
         {shown && !isEmpty && (
           <Ideas
             known={shown}
@@ -435,6 +460,7 @@ const ProjectIdeas = () => {
             given={given}
             canWrite={canWrite}
             nightly={isRecent(found?.nightlyTest, now)}
+            searching={searching}
             now={now}
           />
         )}
