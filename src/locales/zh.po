@@ -340,6 +340,22 @@ msgstr "{app} 想以你的身份使用 Pug"
 msgid "{app} went to the background"
 msgstr "{app} 进入了后台"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug can't say yet how many it takes.} other {# new visitors so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, other {目前有#位新访客。Pug 还无法判断需要多少。}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug needs at most {needed} for its first answer.} other {# new visitors so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, other {目前有#位新访客。Pug 最多需要{needed}位就能给出第一个结论。}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug can't say yet how many it takes.} other {# visits so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, other {目前有#次访问。Pug 还无法判断需要多少。}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug needs at most {needed} for its first answer.} other {# visits so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, other {目前有#次访问。Pug 最多需要{needed}次就能给出第一个结论。}}"
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "{arrivals, plural, one {Of the # new person since {day}, {reached} came back in their second week.} other {Of the # new people since {day}, {reached} came back in their second week.}}"
 msgstr "{arrivals, plural, other {{day}以来新来的#人中，有{reached}人在第二周回来了。}}"
@@ -702,8 +718,8 @@ msgid "{did, plural, one {# person did it so far.} other {# people did it so far
 msgstr "{did, plural, other {目前有#人这样做过。}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {# person did this since the idea was written down on {day}.} other {# people did this since the idea was written down on {day}.}}"
-msgstr "{did, plural, other {自{day}写下想法以来，有#人这样做过。}}"
+msgid "{did, plural, one {# person did this since Pug first tested it on {day}.} other {# people did this since Pug first tested it on {day}.}}"
+msgstr "{did, plural, other {自 Pug 在{day}首次验证以来，有#人这样做过。}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {It was done in # visit so far, it takes about {needed}, around {day}.} other {It was done in # visits so far, it takes about {needed}, around {day}.}}"
@@ -718,8 +734,8 @@ msgid "{did, plural, one {It was done in # visit so far.} other {It was done in 
 msgstr "{did, plural, other {目前有#次访问中有人这样做过。}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {This was done in # visit since the idea was written down on {day}.} other {This was done in # visits since the idea was written down on {day}.}}"
-msgstr "{did, plural, other {自{day}写下想法以来，有#次访问中有人这样做过。}}"
+msgid "{did, plural, one {This was done in # visit since Pug first tested it on {day}.} other {This was done in # visits since Pug first tested it on {day}.}}"
+msgstr "{did, plural, other {自 Pug 在{day}首次验证以来，有#次访问中有人这样做过。}}"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -1076,6 +1092,10 @@ msgstr "{more, plural, other {另外#条}}"
 msgid "{more, plural, one {# other} other {# others}}"
 msgstr "{more, plural, other {另外#个}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{more, plural, one {# thing} other {# things}}"
+msgstr "{more, plural, other {#件事}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -1286,6 +1306,10 @@ msgstr "{onward, plural, other {{wentOn}次会话继续（{share}）}}"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{others, plural, one {# other with 15+ visitors} other {# others with 15+ visitors}}"
 msgstr "{others, plural, other {另外#个（访客达15位以上）}}"
+
+#: src/pages/routegen/ideas/details.tsx
+msgid "{others, plural, one {Pug tried this by itself, along with # other thing.} other {Pug tried this by itself, along with # other things.}}"
+msgstr "{others, plural, other {Pug 自行验证了这件事，同时还验证了另外#件事。}}"
 
 #: src/App.tsx
 msgid "{others, plural, one {You joined {name} and # more organization.} other {You joined {name} and # more organizations.}}"
@@ -1723,6 +1747,14 @@ msgstr "{total}秒"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, other {#个属性}}"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "{tried, plural, one {Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:} other {Nothing stands out yet. Pug tried # things and keeps looking. For a new idea:}}"
+msgstr "{tried, plural, other {目前没有突出的发现。Pug 验证了#件事，还在继续寻找。想找新想法，可以：}}"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{tried, plural, one {Pug tried # thing and keeps looking.} other {Pug tried # things and keeps looking.}}"
+msgstr "{tried, plural, other {Pug 验证了#件事，还在继续寻找。}}"
 
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
@@ -3541,7 +3573,7 @@ msgstr "归档对话"
 msgid "Area"
 msgstr "面积图"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Around {day}"
 msgstr "{day}前后"
 
@@ -4051,6 +4083,10 @@ msgstr "按钮文字"
 msgid "by {author}"
 msgstr "作者：{author}"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By {day}"
+msgstr "最迟{day}"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "By colour"
 msgstr "按颜色"
@@ -4058,6 +4094,10 @@ msgstr "按颜色"
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgid "By project"
 msgstr "按项目"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By tomorrow"
+msgstr "最迟明天"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "bytes"
@@ -5001,6 +5041,10 @@ msgstr "无法加载活跃情况。"
 msgid "Couldn't load error counts or IP checks."
 msgstr "无法加载错误数或 IP 验证结果。"
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Couldn't load everything about this"
+msgstr "无法加载此项的全部信息"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "无法加载。主机响应时间过长。"
@@ -5064,6 +5108,10 @@ msgstr "无法加载此请求"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this visitor's summary."
 msgstr "无法加载此访客的摘要。"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Couldn't load what Pug found"
+msgstr "无法加载 Pug 的发现"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Couldn't load your choice"
@@ -8351,6 +8399,7 @@ msgstr "通过你自己的域名加载 Pug 并发送事件，而不是通过 {us
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
 #: src/components/skeleton-rows.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/few-people.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
@@ -11103,6 +11152,10 @@ msgstr "Pug 会请求 openid、profile 和 email 权限范围，你的身份提�
 msgid "Pug can probably say more around {day}."
 msgstr "{day}前后，Pug 大概能给出更多结论。"
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Pug can test this from {day} on."
+msgstr "从{day}起，Pug 就可以验证这件事。"
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Pug can't be reached right now"
 msgstr "目前无法连接到 Pug"
@@ -11192,11 +11245,15 @@ msgstr "Pug 从{day}开始有事件数据。在此之前来过的人，在最初
 msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
 msgstr "Pug 从{day}开始有此事件的数据。在此之前触发过的人，在最初几周会显示为新增。"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug hasn't looked at this yet."
+msgstr "Pug 尚未分析这一项。"
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "Pug 最近没有在夜间验证想法，因此在有人打开某个想法并重新验证之前，它的数字不会变化。"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Pug hasn't tested your ideas yet."
 msgstr "Pug 尚未验证你的想法。"
 
@@ -11221,9 +11278,17 @@ msgid "Pug tests your ideas again every night, and answers once there are enough
 msgstr "Pug 每晚都会重新验证你的想法，人数足够后就会给出答案。"
 
 #: src/pages/routegen/ideas/details.tsx
+msgid "Pug tried this by itself."
+msgstr "Pug 自行验证了这件事。"
+
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug tries again tonight."
 msgstr "Pug 今晚会再试一次。"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug tries what 100 visitors or more have done, unless nearly everybody does it. There is nothing like that yet."
+msgstr "Pug 会验证至少100位访客做过的事，几乎人人都做的除外。目前还没有这样的事。"
 
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
@@ -14133,12 +14198,12 @@ msgid "These apply to every verified domain, including ones verified later. Veri
 msgstr "这些设置适用于所有已验证的域名，包括以后验证的域名。请先验证一个域名。"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the people who came since the idea was written down on {day}."
-msgstr "这里只统计{day}写下想法之后到来的人。"
+msgid "These are the people who came since Pug first tested this on {day}."
+msgstr "这里只统计 Pug 在{day}首次验证之后到来的人。"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the visits since the idea was written down on {day}."
-msgstr "这里只统计{day}写下想法之后的访问。"
+msgid "These are the visits since Pug first tested this on {day}."
+msgstr "这里只统计 Pug 在{day}首次验证之后的访问。"
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "These dates hold too many events to list. Pick a shorter time range."
@@ -14849,7 +14914,7 @@ msgstr "显示或隐藏侧边栏"
 msgid "tone"
 msgstr "评价"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Tonight"
 msgstr "今晚"
 
@@ -16244,7 +16309,7 @@ msgstr "时间"
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "关闭后，他们无法创建组织，注册时也不会自动为他们创建组织。此组织的管理员仍然可以创建。"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "When Pug can say more"
 msgstr "Pug 何时能给出更多结论"
 

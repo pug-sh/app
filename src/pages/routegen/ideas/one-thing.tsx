@@ -5,19 +5,22 @@ import type { ReactNode, Ref } from 'react'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
+import LoadError from '@/components/load-error'
 import { Button } from '@/components/ui/button'
+import { fmtDate } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
 import { Crowd } from './crowd'
-import { Details } from './details'
+import { Details, DetailsPlaceholder } from './details'
 import { runOf, type TestRun, testIdeaAtom, testRunsAtom } from './ideas.atoms'
 import { LARGE, TEXT_BUTTON, UNDER_LARGE } from './look'
 import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
 import { outOf, pairOf } from './shares'
 import { AimName, ThingName } from './thing-name'
+import { useWhole } from './use-whole'
 import { doNow, obstacleHere, obstacleNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
 // A quarter of all who come is a lot to get more of.
@@ -113,6 +116,7 @@ const Standing = ({
   goal,
   run,
   obstacle,
+  day,
   nightly,
   now,
 }: {
@@ -121,6 +125,8 @@ const Standing = ({
   goal?: ReactNode
   run?: TestRun
   obstacle: ReturnType<typeof obstacleNow>
+  // From when on it can be tested, where it says beside this why that is.
+  day?: string
   nightly: boolean
   now: Date
 }) => {
@@ -154,6 +160,7 @@ const Standing = ({
 
   // More people wouldn't help, so it says why nobody counts.
   const here = obstacle && obstacleTo(idea)
+  if (here && day) return <p key={day}>{t`Pug can test this from ${day} on.`}</p>
   if (here) {
     return (
       <p>
@@ -239,6 +246,7 @@ export const OneThing = ({
   goalId,
   isOpen,
   onToggle,
+  isToldBeside,
   nightly,
   now,
   heading,
@@ -254,6 +262,8 @@ export const OneThing = ({
   // Whether what pug knows about it is open.
   isOpen: boolean
   onToggle: () => void
+  // Whether it says beside this why it is too early, and until when.
+  isToldBeside: boolean
   nightly: boolean
   now: Date
   heading: Ref<HTMLHeadingElement>
@@ -261,13 +271,16 @@ export const OneThing = ({
   goToLarge: (change: () => void) => void
   onDeleted: () => void
 }) => {
-  const { idea, pile } = thing
+  const { idea, isFound, pile } = thing
   const { test } = idea
+  const whole = useWhole(thing)
   const can = useCan()
   const run = runOf(idea, useAtomValue(testRunsAtom))
   const testIdea = useSetAtom(testIdeaAtom)
   const goal = aim.event && <AimName event={aim.event} goal={aim.goal} />
-  const obstacle = obstacleNow(idea, obstacleHere(aim), now)
+  const here = obstacleHere(aim)
+  const obstacle = obstacleNow(idea, here, now)
+  const day = isToldBeside && here?.is === 'new' ? fmtDate(here.answers) : undefined
   const isUntested = !test || obstacle === 'early'
   const canTest = isUntested && run !== 'running' && can('update', 'idea')
   const hasAnswer = !isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE
@@ -293,7 +306,16 @@ export const OneThing = ({
         <ThingName idea={idea} goal={thing.goal} />
       </h2>
       <div role="status" className={UNDER_LARGE}>
-        <Standing key={tested} thing={thing} goal={goal} run={run} obstacle={obstacle} nightly={nightly} now={now} />
+        <Standing
+          key={tested}
+          thing={thing}
+          goal={goal}
+          run={run}
+          obstacle={obstacle}
+          day={day}
+          nightly={nightly}
+          now={now}
+        />
       </div>
       {!isUntested && hasNumbers(thing) && <Crowds key={tested} idea={idea} goal={goal} />}
       <div className="mt-7 flex flex-wrap items-center gap-4 print:hidden">
@@ -311,12 +333,19 @@ export const OneThing = ({
           {howLabel}
         </button>
       </div>
-      {isOpen && (
+      {isOpen && whole.isLoading && <DetailsPlaceholder />}
+      {isOpen && !whole.isLoading && (
         <Details
-          idea={idea}
+          idea={whole.idea}
           aim={aim}
           goal={thing.goal}
           goalId={goalId}
+          isFound={isFound}
+          failure={
+            whole.hasFailed && (
+              <LoadError message={t`Couldn't load everything about this`} retry={whole.ask} disabled={whole.isAsking} />
+            )
+          }
           canSet={pile === 'worth'}
           run={isUntested ? undefined : run}
           isUntested={isUntested}

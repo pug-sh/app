@@ -25,6 +25,17 @@ export interface Aim<Goal> {
 /** Whether pug tried something by itself, and nobody has written it down. */
 export const isFound = ({ search }: Aim<unknown>, idea: Idea) => !!search?.finds.includes(idea)
 
+/** What somebody in the project wrote down. */
+export const writtenIn = (aim: Aim<unknown>) => aim.ideas.filter(idea => !isFound(aim, idea))
+
+/** How many things were tried for it. The last search doesn't know of what somebody has written down since. */
+export const triedFor = ({ ideas, search }: Aim<unknown>) =>
+  Math.max(Number(search?.triedCount ?? 0), ideas.filter(({ test }) => test).length)
+
+/** Whether pug will look into it by itself for the first time. It does so for coming back and for goals only. */
+export const isToBeSearched = ({ event, goal, search }: Aim<unknown>, searching: boolean) =>
+  searching && !search && (!event || !!goal)
+
 const RETURN = 'return'
 
 export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goals: Goal[]): Aim<Goal> => ({
@@ -46,17 +57,19 @@ export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof Outc
   kind: event ? { case: 'sameDayEvent', value: { event } } : { case: 'secondWeekReturn', value: {} },
 })
 
-// Coming back, then each goal in the order of the goals, then any other event that an idea is about, each with the ideas
-// about it and with what pug tried. Without coming back where pug can't recognize anybody, unless an idea is about that.
+// Coming back, then each goal in the order of the goals, then any other event that an idea is about, each with the
+// ideas about it and with what pug tried. Without coming back where pug can't recognize anybody, unless an idea is
+// about that.
 export const aimsOf = <Goal extends GoalLike>(
   ideas: Idea[],
-  goals: Goal[],
+  // None at all where they couldn't be read.
+  goals?: Goal[] | null,
   canComeBack = true,
   searches: Search[] = [],
 ) => {
   const aims = new Map<string, Aim<Goal>>()
   const have = (event?: EventFilter) => {
-    const aim = aimOf(event, goals)
+    const aim = aimOf(event, goals ?? [])
     const known = aims.get(aim.key)
     if (!known) aims.set(aim.key, aim)
     return known ?? aim
@@ -65,13 +78,16 @@ export const aimsOf = <Goal extends GoalLike>(
   // A newer server's can be about something that this build has no words for.
   const known = ideas.flatMap(idea => (idea.outcome?.kind.case ? { idea, to: idea.outcome.kind } : []))
   if (canComeBack || known.some(({ to }) => to.case === 'secondWeekReturn')) have()
-  for (const { event } of goals) if (event) have(event)
+  for (const { event } of goals ?? []) if (event) have(event)
   for (const { idea, to } of known) have(to.case === 'sameDayEvent' ? to.value.event : undefined).ideas.push(idea)
 
   for (const search of searches) {
     const to = search.outcome?.kind
     if (!to?.case || (to.case === 'secondWeekReturn' && !aims.has(RETURN))) continue
-    const aim = have(to.case === 'sameDayEvent' ? to.value.event : undefined)
+    const event = to.case === 'sameDayEvent' ? to.value.event : undefined
+    // From before somebody deleted that goal.
+    if (goals && event && !goals.some(goal => sameEvent(goal.event, event))) continue
+    const aim = have(event)
     aim.search = search
     // One that somebody has written down since has kept its id.
     aim.ideas.push(...search.finds.filter(({ id }) => !aim.ideas.some(idea => idea.id === id)))
@@ -91,9 +107,9 @@ export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
   ids.flatMap(id => aims.filter(({ ideas }) => ideas.some(idea => idea.id === id)).map(aim => ({ id, aim }))).at(0)
 
 // The one the page opens with: what it was left with, or else what it has the most to say about. That isn't coming back
-// where pug would know hardly anybody again, and nothing that pug alone has looked into without finding anything to try:
-// it does so for every goal. What a new idea is about can't be its result as well, so that goes only where there is
-// nothing else.
+// where pug would know hardly anybody again, and nothing that pug alone has looked into without finding anything to
+// try: it does so for every goal. What a new idea is about can't be its result as well, so that goes only where there
+// is nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
   { last, isApp, except }: { last?: string; isApp: boolean; except?: EventFilter },
@@ -104,7 +120,7 @@ export const startAim = <Goal>(
   return (
     from.find(({ key }) => key === last) ??
     from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
-    from.find(aim => aim.ideas.some(idea => !isFound(aim, idea)) && !areMostlyCookieless(aim)) ??
+    from.find(aim => writtenIn(aim).length > 0 && !areMostlyCookieless(aim)) ??
     byUse ??
     from.at(0)
   )

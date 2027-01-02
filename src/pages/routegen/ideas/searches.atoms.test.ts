@@ -63,6 +63,20 @@ describe('what pug tried by itself', () => {
     expect(console.error).toHaveBeenCalledOnce()
   })
 
+  it('has not failed where only an earlier request did, and later than that', async () => {
+    const first = held()
+    ideasRPC.listSearches.mockReturnValueOnce(first.call)
+    const store = inAcme()
+    const loading = store.set(loadSearchesAtom)
+    haveSearches(search({ finds: [INVITED] }))
+    await store.set(loadSearchesAtom)
+
+    await first.fail(new ConnectError('down', Code.Unavailable))
+    await loading
+    expect(found(store)).toEqual([['i1']])
+    expect(store.get(searchesAtom)).toMatchObject({ failed: false })
+  })
+
   // That one can't help it, and nobody has to hear of it.
   it('is nothing on a server that never looks, which is no failure', async () => {
     ideasRPC.listSearches.mockRejectedValue(new ConnectError('unknown procedure', Code.Unimplemented))
@@ -104,6 +118,14 @@ describe('everything about one thing that it tried', () => {
     expect(wholeOf(since, store.get(wholesAtom))).toMatchObject({ id: 'f1' })
     // That search can have run after the page was opened.
     expect(wholeOf(FIND, store.get(wholesAtom))).toMatchObject({ id: 'f1' })
+  })
+
+  // From a copy of the database that is behind, and the page would wait for it without end.
+  it('has not come with an answer from before the last search', async () => {
+    answers('2026-09-11')
+    const store = inAcme()
+    expect(await store.set(loadWholeAtom, FIND)).toBe(false)
+    expect(wholeOf(FIND, store.get(wholesAtom))).toBeUndefined()
   })
 
   it('can fail, and come the next time', async () => {

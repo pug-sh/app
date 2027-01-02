@@ -52,8 +52,9 @@ const partsOf = ({ createTime, test }: Idea) => {
   return [test?.comparison, before].filter(part => part !== undefined)
 }
 
-// The numbers stay while newer tests aren't clear. Once they are this old, they say when they are from.
-export const OLD_MS = 7 * DAY_MS
+// The numbers stay while newer tests aren't clear. Once they are this old, they say when they are from. What pug found
+// by itself is tested once a week, and a week can take some hours longer.
+export const OLD_MS = 9 * DAY_MS
 
 // How much older the last clear numbers are than those of who came, which every test counts anew.
 const lagOf = ({ test }: Idea) => {
@@ -131,13 +132,13 @@ export const limitOf = (idea: Idea) => {
 // Who came, as a test counted them, or a search of pug's own.
 type Counts = Pick<IdeaTest | Search, 'arrivalCount' | 'cookielessCount' | 'countingStartTime'>
 
-// Why nobody at all counts for coming back, where more people wouldn't help. Pug is so new in the project that everybody
-// still looks new, or all visitors come without cookies.
+// Why nobody at all counts for coming back, where more people wouldn't help. Pug is so new in the project that
+// everybody still looks new, or all visitors come without cookies.
 const whyNobody = ({ arrivalCount, cookielessCount, countingStartTime }: Counts, time?: Timestamp) => {
   const start = tsToDate(countingStartTime)
   if (!start) return cookielessCount > 0n ? { is: 'cookieless' as const } : undefined
-  // 14 days later the first who count have their second week behind them. Pug looks at whole days, so it finds them from
-  // the day after on.
+  // 14 days later the first who count have their second week behind them. Pug looks at whole days, so it finds them
+  // from the day after on.
   const answers = new Date(start.getTime() + 15 * DAY_MS)
   // What the page says is as old as that count, so its time decides. One early on that day can have found somebody.
   const counted = tsToDate(time)

@@ -611,6 +611,14 @@ describe('when Pug can say more', () => {
     expect((await read([few(init)]))?.[0]).toMatch(/^Pug is new here.* can be tested from Sep 27 on/)
   })
 
+  it('says whom it leaves out where many come without cookies', async () => {
+    const init = { cookielessCount: 900n, countingStartTime: at('2025-02-01') }
+    expect(await read([few(init)])).toEqual([
+      `${SO_FAR} ${EVERY_NIGHT}`,
+      "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here. How consent works",
+    ])
+  })
+
   // Nobody would test them by that day.
   it('names no day where pug tests nothing at night', async () => {
     const comparison = { didCount: 12n, neededCount: 90n, expectedTime: at('2026-11-03') }

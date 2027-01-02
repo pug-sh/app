@@ -137,8 +137,8 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
   )
 }
 
-// How it goes with those who came after the idea was written down, whom nobody can have looked at before. Once they are
-// enough for an answer, the numbers are theirs.
+// How it goes with those who came after it was first tested, whom nobody can have looked at before. Once they are
+// enough for an answer, the numbers are theirs. That is when somebody wrote it down, or when pug tried it by itself.
 const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
@@ -149,8 +149,8 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     return (
       <p>
         {isReturn(idea)
-          ? t`These are the people who came since the idea was written down on ${day}.`
-          : t`These are the visits since the idea was written down on ${day}.`}
+          ? t`These are the people who came since Pug first tested this on ${day}.`
+          : t`These are the visits since Pug first tested this on ${day}.`}
         {sentenceGap()}
         {t`Before that, it was ${did} against ${others}.`}
       </p>
@@ -164,12 +164,12 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     <p>
       {isReturn(idea)
         ? plural(did, {
-            one: `# person did this since the idea was written down on ${day}.`,
-            other: `# people did this since the idea was written down on ${day}.`,
+            one: `# person did this since Pug first tested it on ${day}.`,
+            other: `# people did this since Pug first tested it on ${day}.`,
           })
         : plural(did, {
-            one: `This was done in # visit since the idea was written down on ${day}.`,
-            other: `This was done in # visits since the idea was written down on ${day}.`,
+            one: `This was done in # visit since Pug first tested it on ${day}.`,
+            other: `This was done in # visits since Pug first tested it on ${day}.`,
           })}
       {sentenceGap()}
       {needed

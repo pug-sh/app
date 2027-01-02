@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Flag } from 'lucide-react'
@@ -12,6 +12,7 @@ import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
 import { capitalized, dateFormat, sentenceGap } from '@/lib/intl'
@@ -21,7 +22,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { cleanName, cutName } from '../goals/goal-event'
 import { goalsAtom, MAX_GOALS } from '../goals/goals.atoms'
-import type { Aim } from './aims'
+import { type Aim, triedFor } from './aims'
 import { IdeaLinks } from './idea-links'
 import { deleteIdeaAtom, renameIdeaAtom, type TestRun, testIdeaAtom } from './ideas.atoms'
 import { HowFew, MissedNights, missesNights } from './no-answer'
@@ -105,6 +106,15 @@ const Everybody = ({
     <Trans>Of all new people, {share} come back in their second week.</Trans>
   )
 }
+
+// Among so many things, one can look good by chance alone.
+const triedWith = (others: number) =>
+  others > 0
+    ? plural(others, {
+        one: 'Pug tried this by itself, along with # other thing.',
+        other: 'Pug tried this by itself, along with # other things.',
+      })
+    : t`Pug tried this by itself.`
 
 const Rename = ({ idea, onClose }: { idea: Idea; onClose: () => void }) => {
   const rename = useSetAtom(renameIdeaAtom)
@@ -274,12 +284,29 @@ const IsGoal = ({ goalId, ref }: { goalId: string; ref: RefObject<HTMLAnchorElem
   </ProjectLink>
 )
 
+const DETAILS = cn('mt-5 max-w-lg space-y-4 border-t border-border pt-5')
+const LINE = cn('h-3 bg-muted-foreground/15')
+
+/** Holds their place until everything is there, or the months would push down what stands below them. */
+export const DetailsPlaceholder = () => (
+  <div className={DETAILS}>
+    <span className="sr-only">
+      <Trans>Loading</Trans>
+    </span>
+    <Skeleton className={LINE} />
+    <Skeleton className={cn(LINE, 'w-4/5')} />
+    <Skeleton className={cn(LINE, 'w-2/3')} />
+  </div>
+)
+
 /** Everything that pug knows about an idea, and what can be done with it. */
 export const Details = ({
   idea,
   aim,
   goal,
   goalId,
+  isFound,
+  failure,
   canSet,
   run,
   isUntested,
@@ -292,6 +319,10 @@ export const Details = ({
   // The goal that it is itself, and its id, which is known also where the goals couldn't be read.
   goal?: Goal
   goalId?: string
+  // Whether pug tried it by itself. Nobody can rename, delete or test it then.
+  isFound: boolean
+  // Says that some of it couldn't be read.
+  failure?: ReactNode
   // Whether it is worth having as a goal.
   canSet: boolean
   run?: TestRun
@@ -331,21 +362,23 @@ export const Details = ({
   const offersGoal = !goalId && canSet && can('create', 'goal')
 
   return (
-    <div className="mt-5 max-w-lg space-y-4 border-t border-border pt-5 text-sm text-pretty">
+    <div className={cn(DETAILS, 'text-sm text-pretty')}>
+      {failure}
       {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
       <div key={String(test?.testTime?.seconds)} className="space-y-2.5 empty:hidden">
         <Sentences idea={idea} result={result} format={format} now={now} />
         <p className="text-muted-foreground empty:hidden">
           <Everybody idea={idea} share={all === undefined ? undefined : format(all)} result={result} />
         </p>
+        {isFound && <p className="text-muted-foreground">{triedWith(triedFor(aim) - 1)}</p>}
       </div>
       {months.length > 0 && <Months months={months} format={format} now={now} />}
-      {!isUntested && (
+      {!isUntested && !isFound && (
         <Can action="update" resource="idea">
           <TestAgain idea={idea} run={run} nightly={nightly} now={now} />
         </Can>
       )}
-      {!isUntested && missesNights([idea], nightly, now) && (
+      {!isUntested && !isFound && missesNights([idea], nightly, now) && (
         <p className="text-muted-foreground">
           <MissedNights />
         </p>
@@ -374,14 +407,18 @@ export const Details = ({
                 onSet={() => setWasSet(true)}
               />
             )}
-            <Can action="update" resource="idea">
-              <Button ref={rename} variant="ghost" size="sm" className={QUIET} onClick={() => setRenaming(true)}>
-                <Trans>Rename</Trans>
-              </Button>
-            </Can>
-            <Can action="delete" resource="idea">
-              <Delete idea={idea} onDeleted={onDeleted} />
-            </Can>
+            {!isFound && (
+              <>
+                <Can action="update" resource="idea">
+                  <Button ref={rename} variant="ghost" size="sm" className={QUIET} onClick={() => setRenaming(true)}>
+                    <Trans>Rename</Trans>
+                  </Button>
+                </Can>
+                <Can action="delete" resource="idea">
+                  <Delete idea={idea} onDeleted={onDeleted} />
+                </Can>
+              </>
+            )}
           </div>
           {offersGoal && replacing && goalCount >= MAX_GOALS && (
             <ReplaceGoal idea={idea} onSet={() => setWasSet(true)} />

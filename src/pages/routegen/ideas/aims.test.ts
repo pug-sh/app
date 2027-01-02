@@ -1,10 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent } from '@/test/goal-events'
 import { BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
-import { type Aim, aimsOf, choicesOf, isFound, startAim } from './aims'
+import { type Aim, aimsOf, choicesOf, isFound, startAim, triedFor } from './aims'
 
 const PRICING = pageEvent('/pricing', '/pricing/')
 const CALL = buttonEvent('Book a call')
@@ -148,6 +148,15 @@ describe('what pug tried by itself', () => {
     expect(aim.ideas.map(idea => isFound(aim, idea))).toEqual([false, true])
   })
 
+  // As with an idea, by a newer server.
+  it('makes no choice of what this build has no words for', () => {
+    expect(listed(aimsOf([], goals, true, [searched(create(OutcomeSchema), 'x')]))).toEqual([
+      ['back', []],
+      ['g1', []],
+      ['g2', []],
+    ])
+  })
+
   it('makes no choice of coming back where nobody can be recognized', () => {
     const searches = [searched(BACK), searched(reaching(CALL), 'z')]
     expect(listed(aimsOf([], goals, false, searches))).toEqual([
@@ -157,10 +166,35 @@ describe('what pug tried by itself', () => {
   })
 
   it('keeps its choice where the goals could not be read', () => {
-    expect(listed(aimsOf([], [], true, [searched(reaching(CALL), 'z')]))).toEqual([
+    const aims = aimsOf<(typeof goals)[number]>([], undefined, true, [searched(reaching(CALL), 'z')])
+    expect(listed(aims)).toEqual([
       ['back', []],
       ['click', ['z']],
     ])
+  })
+
+  // The page still has the last answer when somebody comes from the goals.
+  it('goes with its goal', () => {
+    const paid = reaching({ kind: 'paid' })
+    const searches = [searched(reaching(CALL), 'z'), searched(paid, 'y')]
+    expect(listed(aimsOf([], goals, false, searches))).toEqual([
+      ['g1', []],
+      ['g2', ['z']],
+    ])
+    expect(listed(aimsOf([about('b', paid)], goals, false, searches)).at(-1)).toEqual(['paid', ['b']])
+  })
+
+  // The last search can be a week old.
+  it('counts what somebody has written down since', () => {
+    const count = (ideas: Idea[], triedCount: bigint) => {
+      const last = search({ finds: [waiting('x'), waiting('y')], triedCount })
+      return triedFor(aimsOf(ideas, [], true, [last])[0])
+    }
+    expect(count([], 2n)).toBe(2)
+    expect(count([waiting('a')], 2n)).toBe(3)
+    expect(count([about('a')], 2n)).toBe(2)
+    // Three others were the project's own, which has deleted them.
+    expect(count([], 5n)).toBe(5)
   })
 
   // Who may only look could write nothing down where nobody has looked either.

@@ -1,6 +1,7 @@
+import { clone } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom } from 'jotai'
-import type { Idea, Search } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, type Search, SearchSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { ideasRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { tsToDate } from '@/lib/timestamp'
@@ -46,23 +47,45 @@ export const loadSearchesAtom = atom(null, async (get, set) => {
   }
 })
 
+/**
+ * Takes out something that pug found, once it was somebody's idea and is deleted. Pug doesn't have it any more until
+ * its next search, but the page can, from before somebody wrote it down.
+ */
+export const forgetFindAtom = atom(null, (_get, set, id: string) =>
+  set(
+    resultAtom,
+    result =>
+      result && {
+        ...result,
+        searches: result.searches.map(each => {
+          const search = clone(SearchSchema, each)
+          search.finds = search.finds.filter(find => find.id !== id)
+          return search
+        }),
+      },
+  ),
+)
+
 // By their ids, those of them that were asked for with everything that their test says.
 export const wholesAtom = atom<ReadonlyMap<string, Idea>>(new Map())
 
 const testedMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
 
-/** Something that pug tried, with its months and systems, which a search leaves out. Nothing as long as only older ones are there. */
+/**
+ * Something that pug tried, with its months and systems, which a search leaves out. Nothing as long as only older ones
+ * are there.
+ */
 export const wholeOf = (find: Idea, wholes: ReadonlyMap<string, Idea>) => {
   const whole = wholes.get(find.id)
   return whole && testedMs(whole) >= testedMs(find) ? whole : undefined
 }
 
 /** Asks for that, and says whether it came. */
-export const loadWholeAtom = atom(null, async (get, set, { id }: Idea) => {
+export const loadWholeAtom = atom(null, async (get, set, find: Idea) => {
   try {
-    const { idea } = await get(ideasRPCAtom).get({ id }, { headers: get(projectHeaderAtom) })
-    if (idea) set(wholesAtom, wholes => new Map(wholes).set(id, idea))
-    return !!idea
+    const { idea } = await get(ideasRPCAtom).get({ id: find.id }, { headers: get(projectHeaderAtom) })
+    if (idea) set(wholesAtom, wholes => new Map(wholes).set(find.id, idea))
+    return !!wholeOf(find, get(wholesAtom))
   } catch (err) {
     console.error('Reading what pug tried failed', err)
     return false

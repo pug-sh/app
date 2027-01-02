@@ -340,6 +340,22 @@ msgstr "{app} quiere usar Pug en tu nombre"
 msgid "{app} went to the background"
 msgstr "{app} pasó a segundo plano"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug can't say yet how many it takes.} other {# new visitors so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, one {Hasta ahora, # visitante nuevo. Pug aún no puede decir cuántos hacen falta.} many {Hasta ahora, # de visitantes nuevos. Pug aún no puede decir cuántos hacen falta.} other {Hasta ahora, # visitantes nuevos. Pug aún no puede decir cuántos hacen falta.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# new visitor so far. Pug needs at most {needed} for its first answer.} other {# new visitors so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, one {Hasta ahora, # visitante nuevo. Pug necesita {needed} como máximo para su primera respuesta.} many {Hasta ahora, # de visitantes nuevos. Pug necesita {needed} como máximo para su primera respuesta.} other {Hasta ahora, # visitantes nuevos. Pug necesita {needed} como máximo para su primera respuesta.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug can't say yet how many it takes.} other {# visits so far. Pug can't say yet how many it takes.}}"
+msgstr "{arrivals, plural, one {Hasta ahora, # visita. Pug aún no puede decir cuántas hacen falta.} many {Hasta ahora, # de visitas. Pug aún no puede decir cuántas hacen falta.} other {Hasta ahora, # visitas. Pug aún no puede decir cuántas hacen falta.}}"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "{arrivals, plural, one {# visit so far. Pug needs at most {needed} for its first answer.} other {# visits so far. Pug needs at most {needed} for its first answer.}}"
+msgstr "{arrivals, plural, one {Hasta ahora, # visita. Pug necesita {needed} como máximo para su primera respuesta.} many {Hasta ahora, # de visitas. Pug necesita {needed} como máximo para su primera respuesta.} other {Hasta ahora, # visitas. Pug necesita {needed} como máximo para su primera respuesta.}}"
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "{arrivals, plural, one {Of the # new person since {day}, {reached} came back in their second week.} other {Of the # new people since {day}, {reached} came back in their second week.}}"
 msgstr "{arrivals, plural, one {Desde el {day} llegó # persona nueva. Regresos en la segunda semana: {reached}.} many {Desde el {day} llegaron # de personas nuevas. Regresos en la segunda semana: {reached}.} other {Desde el {day} llegaron # personas nuevas. Regresos en la segunda semana: {reached}.}}"
@@ -702,8 +718,8 @@ msgid "{did, plural, one {# person did it so far.} other {# people did it so far
 msgstr "{did, plural, one {# persona lo ha hecho hasta ahora.} many {# de personas lo han hecho hasta ahora.} other {# personas lo han hecho hasta ahora.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {# person did this since the idea was written down on {day}.} other {# people did this since the idea was written down on {day}.}}"
-msgstr "{did, plural, one {Desde el {day}, cuando se anotó la idea, # persona hizo esto.} many {Desde el {day}, cuando se anotó la idea, # de personas hicieron esto.} other {Desde el {day}, cuando se anotó la idea, # personas hicieron esto.}}"
+msgid "{did, plural, one {# person did this since Pug first tested it on {day}.} other {# people did this since Pug first tested it on {day}.}}"
+msgstr "{did, plural, one {Desde el {day}, cuando Pug evaluó esto por primera vez, # persona lo hizo.} many {Desde el {day}, cuando Pug evaluó esto por primera vez, # de personas lo hicieron.} other {Desde el {day}, cuando Pug evaluó esto por primera vez, # personas lo hicieron.}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {It was done in # visit so far, it takes about {needed}, around {day}.} other {It was done in # visits so far, it takes about {needed}, around {day}.}}"
@@ -718,8 +734,8 @@ msgid "{did, plural, one {It was done in # visit so far.} other {It was done in 
 msgstr "{did, plural, one {Se ha hecho en # visita hasta ahora.} many {Se ha hecho en # de visitas hasta ahora.} other {Se ha hecho en # visitas hasta ahora.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {This was done in # visit since the idea was written down on {day}.} other {This was done in # visits since the idea was written down on {day}.}}"
-msgstr "{did, plural, one {Desde el {day}, cuando se anotó la idea, esto se ha hecho en # visita.} many {Desde el {day}, cuando se anotó la idea, esto se ha hecho en # de visitas.} other {Desde el {day}, cuando se anotó la idea, esto se ha hecho en # visitas.}}"
+msgid "{did, plural, one {This was done in # visit since Pug first tested it on {day}.} other {This was done in # visits since Pug first tested it on {day}.}}"
+msgstr "{did, plural, one {Desde el {day}, cuando Pug evaluó esto por primera vez, se ha hecho en # visita.} many {Desde el {day}, cuando Pug evaluó esto por primera vez, se ha hecho en # de visitas.} other {Desde el {day}, cuando Pug evaluó esto por primera vez, se ha hecho en # visitas.}}"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -1076,6 +1092,10 @@ msgstr "{more, plural, one {# más} many {# más} other {# más}}"
 msgid "{more, plural, one {# other} other {# others}}"
 msgstr "{more, plural, one {# más} many {# más} other {# más}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{more, plural, one {# thing} other {# things}}"
+msgstr "{more, plural, one {# cosa} many {# de cosas} other {# cosas}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -1286,6 +1306,10 @@ msgstr "{onward, plural, one {{wentOn} continuó ({share})} many {{wentOn} conti
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{others, plural, one {# other with 15+ visitors} other {# others with 15+ visitors}}"
 msgstr "{others, plural, one {# más con al menos 15 visitantes} many {# más con al menos 15 visitantes} other {# más con al menos 15 visitantes}}"
+
+#: src/pages/routegen/ideas/details.tsx
+msgid "{others, plural, one {Pug tried this by itself, along with # other thing.} other {Pug tried this by itself, along with # other things.}}"
+msgstr "{others, plural, one {Pug evaluó esto por su cuenta, junto con # cosa más.} many {Pug evaluó esto por su cuenta, junto con # de cosas más.} other {Pug evaluó esto por su cuenta, junto con # cosas más.}}"
 
 #: src/App.tsx
 msgid "{others, plural, one {You joined {name} and # more organization.} other {You joined {name} and # more organizations.}}"
@@ -1723,6 +1747,14 @@ msgstr "{total}s"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, one {# atributo} many {# de atributos} other {# atributos}}"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "{tried, plural, one {Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:} other {Nothing stands out yet. Pug tried # things and keeps looking. For a new idea:}}"
+msgstr "{tried, plural, one {Aún no destaca nada. Pug evaluó # cosa y sigue buscando. Para una idea nueva:} many {Aún no destaca nada. Pug evaluó # de cosas y sigue buscando. Para una idea nueva:} other {Aún no destaca nada. Pug evaluó # cosas y sigue buscando. Para una idea nueva:}}"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{tried, plural, one {Pug tried # thing and keeps looking.} other {Pug tried # things and keeps looking.}}"
+msgstr "{tried, plural, one {Pug evaluó # cosa y sigue buscando.} many {Pug evaluó # de cosas y sigue buscando.} other {Pug evaluó # cosas y sigue buscando.}}"
 
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
@@ -3541,7 +3573,7 @@ msgstr "Archivar una conversación"
 msgid "Area"
 msgstr "Áreas"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Around {day}"
 msgstr "Hacia el {day}"
 
@@ -4051,6 +4083,10 @@ msgstr "Texto del botón"
 msgid "by {author}"
 msgstr "por {author}"
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By {day}"
+msgstr "A más tardar el {day}"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "By colour"
 msgstr "Por color"
@@ -4058,6 +4094,10 @@ msgstr "Por color"
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgid "By project"
 msgstr "Por proyecto"
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "By tomorrow"
+msgstr "A más tardar mañana"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "bytes"
@@ -5001,6 +5041,10 @@ msgstr "No se pudo cargar la actividad."
 msgid "Couldn't load error counts or IP checks."
 msgstr "No se pudieron cargar los recuentos de errores ni las comprobaciones de IP."
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Couldn't load everything about this"
+msgstr "No se pudo cargar todo sobre esto"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "No se pudo cargar. El servidor tardó demasiado en responder."
@@ -5064,6 +5108,10 @@ msgstr "No se pudo cargar esta solicitud"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this visitor's summary."
 msgstr "No se pudo cargar el resumen de este visitante."
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Couldn't load what Pug found"
+msgstr "No se pudo cargar lo que encontró Pug"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Couldn't load your choice"
@@ -8351,6 +8399,7 @@ msgstr "Carga Pug y envía los eventos a través de tu propio dominio en lugar d
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
 #: src/components/skeleton-rows.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/few-people.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
@@ -11103,6 +11152,10 @@ msgstr "Pug pide los scopes openid, profile y email, y tu proveedor debe enviar 
 msgid "Pug can probably say more around {day}."
 msgstr "Hacia el {day}, Pug probablemente podrá decir más."
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Pug can test this from {day} on."
+msgstr "A partir del {day}, Pug podrá evaluar esto."
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Pug can't be reached right now"
 msgstr "Ahora no hay conexión con Pug"
@@ -11192,11 +11245,15 @@ msgstr "Pug tiene eventos desde el {day}. En las primeras semanas, quien ya ven�
 msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
 msgstr "Pug tiene este evento desde el {day}. En las primeras semanas, quien ya lo hacía antes también aparece como persona nueva."
 
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug hasn't looked at this yet."
+msgstr "Pug aún no ha analizado esto."
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "Últimamente Pug no ha evaluado ideas por la noche, así que los números solo cambian cuando alguien abre una idea y la vuelve a evaluar."
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Pug hasn't tested your ideas yet."
 msgstr "Pug aún no ha evaluado tus ideas."
 
@@ -11221,9 +11278,17 @@ msgid "Pug tests your ideas again every night, and answers once there are enough
 msgstr "Pug vuelve a evaluar tus ideas cada noche, y responderá cuando haya suficientes personas."
 
 #: src/pages/routegen/ideas/details.tsx
+msgid "Pug tried this by itself."
+msgstr "Pug evaluó esto por su cuenta."
+
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug tries again tonight."
 msgstr "Pug volverá a intentarlo esta noche."
+
+#: src/pages/routegen/ideas/when-more.tsx
+msgid "Pug tries what 100 visitors or more have done, unless nearly everybody does it. There is nothing like that yet."
+msgstr "Pug evalúa lo que han hecho 100 visitantes o más, salvo lo que hace casi todo el mundo. Aún no hay nada así."
 
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
@@ -14133,12 +14198,12 @@ msgid "These apply to every verified domain, including ones verified later. Veri
 msgstr "Estas opciones se aplican a todos los dominios verificados, incluidos los que se verifiquen después. Primero verifica un dominio."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the people who came since the idea was written down on {day}."
-msgstr "Aquí solo están las personas que llegaron desde el {day}, cuando se anotó la idea."
+msgid "These are the people who came since Pug first tested this on {day}."
+msgstr "Aquí solo están las personas que llegaron desde el {day}, cuando Pug evaluó esto por primera vez."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the visits since the idea was written down on {day}."
-msgstr "Aquí solo están las visitas desde el {day}, cuando se anotó la idea."
+msgid "These are the visits since Pug first tested this on {day}."
+msgstr "Aquí solo están las visitas desde el {day}, cuando Pug evaluó esto por primera vez."
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "These dates hold too many events to list. Pick a shorter time range."
@@ -14849,7 +14914,7 @@ msgstr "Mostrar u ocultar la barra lateral"
 msgid "tone"
 msgstr "nivel"
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "Tonight"
 msgstr "Esta noche"
 
@@ -16244,7 +16309,7 @@ msgstr "Cuándo"
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "Si está desactivado, no pueden crear organizaciones ni reciben una al crear la cuenta. Los administradores de esta organización sí pueden."
 
-#: src/pages/routegen/ideas/no-answer.tsx
+#: src/pages/routegen/ideas/when-more.tsx
 msgid "When Pug can say more"
 msgstr "Cuándo Pug podrá decir más"
 
