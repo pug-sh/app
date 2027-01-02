@@ -94,6 +94,14 @@ describe('a few people who got there', () => {
     expect(ideasRPC.listJourneys).toHaveBeenCalledExactlyOnceWith({ outcome: CAME_BACK, pageToken: '' }, HEADERS)
   })
 
+  it('take no focus by themselves', async () => {
+    haveIdeas(WAITING)
+    haveJourneys(MIRA)
+    await mount()
+    expect(names()).toEqual(['Mira Lund'])
+    expect(document.activeElement).toBe(document.body)
+  })
+
   it('are those who reached a goal where that is what somebody wants more of', async () => {
     have(CALL)
     haveIdeas(idea({ ...WAITING, outcome: TO_CALL }))
@@ -290,6 +298,20 @@ describe('before they are there', () => {
     // The button that was pressed is gone.
     expect(document.activeElement?.textContent).toBe('Mira Lund')
   })
+
+  it.each([
+    ['the form', [], QUESTION],
+    ['what nobody can say yet', [WAITING], 'Too early to say what brings people back'],
+  ])('goes on to %s where nobody got there after all', async (_, ideas, line) => {
+    refuse(Code.Unavailable)
+    haveIdeas(...ideas)
+    await mount()
+    haveJourneys()
+    screen.getByRole('button', { name: 'Retry' }).focus()
+    await press('Retry')
+    expect(large().textContent).toBe(line)
+    expect(document.activeElement).toBe(large())
+  })
 })
 
 describe('others', () => {
@@ -340,6 +362,31 @@ describe('others', () => {
     await mount()
     await press(OTHERS)
     expect(names()).toEqual(['Mira Lund', 'Jonas Beck'])
+  })
+
+  it.each<[string, () => unknown]>([
+    ['are there already', () => pages([[MIRA, JONAS], '1_1'], [[MIRA], ''])],
+    ['may not be shown any more', () => [pages([[MIRA, JONAS], '1_1']), refuse(Code.PermissionDenied)]],
+  ])('leave the focus on the last one where they %s, since the button is gone', async (_, answers) => {
+    haveIdeas(WAITING)
+    answers()
+    await mount()
+    screen.getByRole('button', { name: OTHERS }).focus()
+    await press(OTHERS)
+    expect(names()).toEqual(['Mira Lund', 'Jonas Beck'])
+    expect(screen.queryByRole('button', { name: OTHERS })).toBeNull()
+    expect(document.activeElement?.textContent).toBe('Jonas Beck')
+  })
+
+  it('leave the focus on the button where they are there already and more can come', async () => {
+    haveIdeas(WAITING)
+    pages([[MIRA, JONAS], '1_1'], [[MIRA], '1_2'], [[LUCIA], ''])
+    await mount()
+    screen.getByRole('button', { name: OTHERS }).focus()
+    await press(OTHERS)
+    expect(document.activeElement?.textContent).toBe(OTHERS)
+    await press(OTHERS)
+    expect(document.activeElement?.textContent).toBe('Lucía Marín')
   })
 
   it('leaves those who are there when it fails, and the focus on the button', async () => {
@@ -414,6 +461,27 @@ describe('the way back from a visit', () => {
     expect(names()).toEqual(['Mira Lund'])
   })
 
+  // One that hangs fails a minute later, which can be long after the next one has answered.
+  it.each<[string, (first: ReturnType<typeof held>) => unknown]>([
+    ['answers', first => first.land(journeysAnswer([MIRA], '1_1'))],
+    ['fails', first => first.fail(new ConnectError('no', Code.DeadlineExceeded))],
+  ])('keeps those asked for since where the request from before %s only then', async (_, end) => {
+    haveIdeas(WAITING)
+    const first = held()
+    ideasRPC.listJourneys.mockReturnValueOnce(first.call)
+    const store = await mount()
+    cleanup()
+
+    vi.setSystemTime(new Date('2026-09-21T12:00:30Z'))
+    ideasRPC.listJourneys.mockResolvedValueOnce(journeysAnswer([MIRA], '1_1'))
+    ideasRPC.listJourneys.mockResolvedValueOnce(journeysAnswer([JONAS]))
+    await mount(store)
+    await press('Show me others')
+    await end(first)
+    expect(names()).toEqual(['Mira Lund', 'Jonas Beck'])
+    expect(screen.queryByText("Couldn't load these people")).toBeNull()
+  })
+
   // Who may not read profiles, for one.
   it('never shows them to another account', async () => {
     haveIdeas(WAITING)
@@ -456,6 +524,18 @@ describe('what else somebody can want more of', () => {
     await press('Call us')
     expect(names()).toEqual(['Jonas Beck'])
     expect(ideasRPC.listJourneys).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the focus on what was pressed, whatever stands large then', async () => {
+    have(CALL)
+    haveIdeas(WAITING)
+    haveJourneys(MIRA)
+    await mount()
+    const choice = screen.getByRole('button', { name: 'Call us' })
+    choice.focus()
+    await press('Call us')
+    expect(large().textContent).toBe('Look at how people reached “Call us”')
+    expect(document.activeElement).toBe(choice)
   })
 
   // That is mostly nobody where nobody got to the first one either, and the page would jump there and back.

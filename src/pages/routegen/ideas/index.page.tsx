@@ -70,15 +70,15 @@ const NoIdeas = () => (
 )
 
 // The line that stands large, which is another element once something else does. That can come by itself, as the form
-// does where nobody got there, and whoever was on the line goes on to the next one.
+// does where nobody got there. Whoever was on the line then, or on a button below it, goes on to the next one.
 const useLargeLine = () => {
   const line = useRef<HTMLHeadingElement>(null)
-  const wasOnIt = useRef(false)
+  const wasThere = useRef(false)
   const ref = useCallback((element: HTMLHeadingElement) => {
     line.current = element
-    if (wasOnIt.current) element.focus()
+    if (wasThere.current) element.focus()
     return () => {
-      wasOnIt.current = document.activeElement === element
+      wasThere.current = !!element.parentElement?.contains(document.activeElement)
       line.current = null
     }
   }, [])

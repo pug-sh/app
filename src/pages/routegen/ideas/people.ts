@@ -50,13 +50,16 @@ export const usePeople = () => {
 export const askForPeopleAtom = atom(null, async (get, set, aim: Aim<unknown>, there?: People) => {
   const key = keyOf(get(askerAtom), aim)
   const before = there ?? { journeys: null, next: '', failed: false, askedMs: Date.now() }
-  const put = (change: Partial<People>) =>
-    set(allAtom, all => ({ ...all, [key]: { ...before, isAsking: false, ...change } }))
+  const asked: People = { ...before, isAsking: true }
+  // Whoever left meanwhile and came back has asked anew, and only the answer to that counts. One that hangs fails a
+  // minute later, which can be long after it.
+  const answer = (change: Partial<People>) =>
+    set(allAtom, all => (all[key] === asked ? { ...all, [key]: { ...asked, isAsking: false, ...change } } : all))
   if (before.journeys && !before.failed) {
     trackFeature({ featureId: 'ideas.others', featureName: 'Show other people' })
   }
 
-  put({ isAsking: true })
+  set(allAtom, all => ({ ...all, [key]: asked }))
   try {
     const { journeys, nextPageToken } = await get(ideasRPCAtom).listJourneys(
       { outcome: outcomeOf(aim), pageToken: before.next },
@@ -65,13 +68,13 @@ export const askForPeopleAtom = atom(null, async (get, set, aim: Aim<unknown>, t
     // A day after the first ones the server goes on in a list that has changed.
     const known = new Set(before.journeys?.map(({ profile }) => profile?.id))
     const others = journeys.filter(({ profile }) => profile && !known.has(profile.id))
-    put({ journeys: [...(before.journeys ?? []), ...others], next: nextPageToken, failed: false })
+    answer({ journeys: [...(before.journeys ?? []), ...others], next: nextPageToken, failed: false })
   } catch (err) {
     if (err instanceof ConnectError && HOPELESS.has(err.code)) {
-      put({ journeys: before.journeys ?? [], next: '', failed: false })
+      answer({ journeys: before.journeys ?? [], next: '', failed: false })
       return
     }
     console.error('Asking who got there failed', err)
-    put({ failed: true })
+    answer({ failed: true })
   }
 })

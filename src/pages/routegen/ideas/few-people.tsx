@@ -49,8 +49,8 @@ export const FewPeople = ({
 }) => {
   const ask = useSetAtom(askForPeopleAtom)
   const titleId = useId()
-  // The first of those that somebody asked for. The button for them can be gone once they are there.
-  const [focusAt, setFocusAt] = useState<number>()
+  // The first of those that somebody asked for, or -1 before that. The button for them can be gone once they are there.
+  const [focusAt, setFocusAt] = useState(-1)
   const isUnasked = !people
   useEffect(() => {
     if (isUnasked) void ask(aim)
@@ -59,6 +59,8 @@ export const FewPeople = ({
   const { journeys, next, isAsking = true, failed } = people ?? {}
   const isUnknown = !journeys && !failed
   const othersFailed = failed && !isAsking
+  // It is gone too where nobody new came, and then the last one stands where it was.
+  const focused = next ? focusAt : Math.min(focusAt, (journeys?.length ?? 0) - 1)
   const askAgain = () => {
     if (isAsking) return
     setFocusAt(journeys?.length ?? 0)
@@ -100,7 +102,7 @@ export const FewPeople = ({
       {journeys && (
         <ul aria-labelledby={titleId} className="mt-6">
           {journeys.map((journey, index) => (
-            <PersonRow key={journey.profile?.id} journey={journey} named={named} takesFocus={index === focusAt} />
+            <PersonRow key={journey.profile?.id} journey={journey} named={named} takesFocus={index === focused} />
           ))}
         </ul>
       )}

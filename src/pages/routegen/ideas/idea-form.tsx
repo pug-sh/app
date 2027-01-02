@@ -206,7 +206,7 @@ export const IdeaForm = ({
     try {
       const idea = await write({ event, outcome: outcomeOf(aim) })
       if (!isHere()) return
-      // The form stays until the next list where the answer doesn't say which idea it is.
+      // The form can stay, where neither the answer nor the list after it has the idea.
       setSaving(false)
       onWritten(idea)
     } catch (err) {
