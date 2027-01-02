@@ -25,7 +25,7 @@ import { startType } from '../goals/choice-pickers'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
 import { sameEvent } from '../goals/same-event'
 import { readShown, showInAddress } from './address'
-import { type Aim, aimOf, aimsOf, choicesOf, isToBeSearched, linkedIn, startAim, writtenIn } from './aims'
+import { type Aim, aimOf, aimsOf, choicesOf, digestOf, isToBeSearched, linkedIn, startAim, writtenIn } from './aims'
 import { AskForGoal } from './ask-for-goal'
 import { FewPeople } from './few-people'
 import { IdeaForm } from './idea-form'
@@ -153,7 +153,7 @@ const Ideas = ({
         heading={heading}
         onAdded={event => {
           if (!isHere()) return
-          setPrefs({ aim: aimOf(event, goals).key })
+          setPrefs({ aim: digestOf(aimOf(event, goals).key) })
           goToLarge(() => setPicked({ event }))
         }}
       />
@@ -190,7 +190,7 @@ const Ideas = ({
     trackFeature({ featureId: 'ideas.choose', featureName: 'Choose what to get more of' })
     const { key } = aimOf(event, goals)
     const next = known.find(each => each.key === key)
-    if (next) setPrefs({ aim: key })
+    if (next) setPrefs({ aim: digestOf(key) })
     // Nobody asks for them where the form stands.
     if (isWriting && next?.ideas.length === 0 && !peopleOf(next)) void askForPeople(next)
     setHadForm(isWriting)
@@ -216,7 +216,7 @@ const Ideas = ({
 
   // It can also be one that the project had already.
   const goToWritten = (idea?: Idea) => {
-    setPrefs({ aim: aim.key })
+    setPrefs({ aim: digestOf(aim.key) })
     goToLarge(() => {
       setStarted(null)
       setPicked({ event: aim.event })
@@ -371,7 +371,10 @@ const ProjectIdeas = () => {
   const isCounted = !!forReturn.search && obstacleHere(forReturn)?.is !== 'new'
   const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn) && !isCounted)
   const canComeBack = isCounted ? !areMostlyCookieless(forReturn) : recognizes !== false
-  const aims = ideas && aimsOf(ideas, goals, canComeBack, searches)
+  const known = ideas && aimsOf(ideas, goals, canComeBack, searches)
+  // Not knowing the goals isn't the same as having none, and the page would ask for a first one.
+  const lacksGoals = canWrite && !goals && known?.length === 0
+  const aims = lacksGoals ? null : known
   const choices = choicesOf(aims ?? [], canWrite)
   // What a link leads to is there already, whatever the page was left with.
   const openingIn = (isApp: boolean) =>
@@ -427,6 +430,7 @@ const ProjectIdeas = () => {
   const centerEmpty = isEmpty && !found?.failed && !tried?.failed && !isMissing
   let failure: string | undefined
   if (found?.failed) failure = t`Couldn't load the ideas`
+  else if (lacksGoals) failure = t`Couldn't load the goals`
   else if (tried?.failed && !isMissing) failure = t`Couldn't load what Pug found`
 
   return (
@@ -442,7 +446,7 @@ const ProjectIdeas = () => {
       )}
       <div className={centerEmpty ? undefined : 'max-w-4xl'}>
         {failure && <LoadError message={failure} retry={retry} disabled={retrying} className="mb-6" />}
-        {!isMissing && !isReady && !found?.failed && <Loading />}
+        {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading />}
         {isEmpty && !tried?.failed && <NoIdeas />}
         {shown && !isEmpty && (
           <Ideas

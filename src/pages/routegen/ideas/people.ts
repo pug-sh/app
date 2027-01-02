@@ -24,7 +24,7 @@ export interface People {
 const KEPT_MS = 10 * 60 * 1000
 
 // From a server that doesn't know the question yet, for somebody who may not read profiles, and for an event that can't
-// be a result. Asking again helps with none of them, so the page is as it is where nobody got there.
+// be a result. Asking again helps with none of them, so without anybody the page is as it is where nobody got there.
 const HOPELESS = new Set([Code.Unimplemented, Code.PermissionDenied, Code.InvalidArgument])
 
 // By who asked, in which project and for what, so an answer never lands in another list than its own.
@@ -71,7 +71,10 @@ export const askForPeopleAtom = atom(null, async (get, set, aim: Aim<unknown>, t
     answer({ journeys: [...(before.journeys ?? []), ...others], next: nextPageToken, failed: false })
   } catch (err) {
     if (err instanceof ConnectError && HOPELESS.has(err.code)) {
-      answer({ journeys: before.journeys ?? [], next: '', failed: false })
+      // Whoever may not read profiles any more sees nobody, whatever they had asked for before.
+      const mayNot = err.code === Code.PermissionDenied
+      if (mayNot) set(allAtom, all => (all[key] === asked ? { [key]: asked } : all))
+      answer({ journeys: mayNot ? [] : (before.journeys ?? []), next: '', failed: false })
       return
     }
     console.error('Asking who got there failed', err)

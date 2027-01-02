@@ -366,7 +366,7 @@ describe('others', () => {
 
   it.each<[string, () => unknown]>([
     ['are there already', () => pages([[MIRA, JONAS], '1_1'], [[MIRA], ''])],
-    ['may not be shown any more', () => [pages([[MIRA, JONAS], '1_1']), refuse(Code.PermissionDenied)]],
+    ['can be asked for no more', () => [pages([[MIRA, JONAS], '1_1']), refuse(Code.Unimplemented)]],
   ])('leave the focus on the last one where they %s, since the button is gone', async (_, answers) => {
     haveIdeas(WAITING)
     answers()
@@ -387,6 +387,39 @@ describe('others', () => {
     expect(document.activeElement?.textContent).toBe(OTHERS)
     await press(OTHERS)
     expect(document.activeElement?.textContent).toBe('Lucía Marín')
+  })
+
+  describe('asked for by somebody who may not read profiles any more', () => {
+    beforeEach(async () => {
+      have(CALL)
+      haveIdeas(WAITING)
+      ideasRPC.listJourneys.mockImplementation(async (...[request]: unknown[]) =>
+        isOfCall(request) ? journeysAnswer([JONAS]) : journeysAnswer([MIRA], '1_1'),
+      )
+      await mount()
+      await press('Call us')
+      expect(names()).toEqual(['Jonas Beck'])
+      await press('People coming back')
+      expect(names()).toEqual(['Mira Lund'])
+
+      refuse(Code.PermissionDenied)
+      screen.getByRole('button', { name: OTHERS }).focus()
+      await press(OTHERS)
+    })
+
+    it('take those who are there away', async () => {
+      expect(screen.queryByText('Mira Lund')).toBeNull()
+      expect(large().textContent).toBe('Too early to say what brings people back')
+      expect(document.activeElement).toBe(large())
+      expect(screen.queryByRole('button', { name: OTHERS })).toBeNull()
+    })
+
+    // They were asked for before, and the page keeps them for a while.
+    it('take those away who reached something else', async () => {
+      await press('Call us')
+      expect(screen.queryByText('Jonas Beck')).toBeNull()
+      expect(large().textContent).toBe('What do you think leads to “Call us”?')
+    })
   })
 
   it('leaves those who are there when it fails, and the focus on the button', async () => {
@@ -465,6 +498,7 @@ describe('the way back from a visit', () => {
   it.each<[string, (first: ReturnType<typeof held>) => unknown]>([
     ['answers', first => first.land(journeysAnswer([MIRA], '1_1'))],
     ['fails', first => first.fail(new ConnectError('no', Code.DeadlineExceeded))],
+    ['is refused', first => first.fail(new ConnectError('no', Code.PermissionDenied))],
   ])('keeps those asked for since where the request from before %s only then', async (_, end) => {
     haveIdeas(WAITING)
     const first = held()

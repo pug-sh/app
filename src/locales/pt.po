@@ -5062,6 +5062,7 @@ msgid "Couldn't load the emoji. Close this and try again. If that keeps failing,
 msgstr "Não foi possível carregar os emojis. Feche e tente novamente. Se o erro continuar, salve seu trabalho e recarregue a página."
 
 #: src/pages/routegen/goals/index.page.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 msgid "Couldn't load the goals"
 msgstr "Não foi possível carregar os objetivos"
 

@@ -4,7 +4,7 @@ import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/
 import { type Idea, OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent } from '@/test/goal-events'
 import { BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
-import { type Aim, aimsOf, choicesOf, isFound, startAim, triedFor } from './aims'
+import { type Aim, aimsOf, choicesOf, digestOf, isFound, startAim, triedFor } from './aims'
 
 const PRICING = pageEvent('/pricing', '/pricing/')
 const CALL = buttonEvent('Book a call')
@@ -72,7 +72,7 @@ const waiting = (id: string, outcome = BACK) =>
 const searched = (outcome: typeof BACK, ...ids: string[]) =>
   search({ outcome, finds: ids.map(id => waiting(id, outcome)) })
 const startsWith = (aims: Aim<{ id: string }>[], last?: string, isApp = false) => {
-  const aim = startAim(aims, { last, isApp })
+  const aim = startAim(aims, { last: last === undefined ? last : digestOf(last), isApp })
   return aim && listed([aim])[0][0]
 }
 
@@ -98,13 +98,13 @@ it('opens without ideas with coming back in an app, and with the first goal on a
 
 // An idea needs two different things.
 it('never opens a new idea with what that is about', () => {
-  const opensWith = (aims: Aim<{ id: string }>[], last?: string) => {
+  const opensWith = (aims: Aim<{ id: string }>[], last?: number) => {
     const aim = startAim(aims, { last, isApp: false, except: PRICING })
     return aim && listed([aim])[0][0]
   }
   const aims = aimsOf([], goals)
   expect(opensWith(aims)).toBe('g2')
-  expect(opensWith(aims, aims[1].key)).toBe('g2')
+  expect(opensWith(aims, digestOf(aims[1].key))).toBe('g2')
   expect(opensWith(aimsOf([], [goals[0]]))).toBe('back')
   // Then the form says so.
   expect(opensWith(aimsOf([], [goals[0]], false))).toBe('g1')

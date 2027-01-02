@@ -5062,6 +5062,7 @@ msgid "Couldn't load the emoji. Close this and try again. If that keeps failing,
 msgstr "无法加载表情符号。请关闭后重试。如果仍然失败，请先保存内容，再重新加载页面。"
 
 #: src/pages/routegen/goals/index.page.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 msgid "Couldn't load the goals"
 msgstr "无法加载转化目标"
 
