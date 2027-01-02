@@ -697,6 +697,27 @@ describe('on a page that a browser has translated', () => {
     expect(lines()).toContain('Of those who did this, 35% came back. Of others like them, 21% did.')
   })
 
+  // A try moves on without another test of the idea, and a rare share of it gives all of them another decimal.
+  it('has every share with the decimals of this night', async () => {
+    const shares = { reachedShare: 0.334, othersReachedShare: 0.212 }
+    const before = { ...shares, didCount: 30n }
+    const months = ['2026-08', '2026-09'].map(month => ({ ...shares, month }))
+    const more = {
+      createTime: at('2026-08-20'),
+      test: test(HOLDS_UP, { comparison: { ...before, months }, earlierComparison: { ...before, reachedShare: 0.4 } }),
+    }
+    shown('w', 'open')
+    await reload(WORKS, { ...WORKS, comparison: { ...SHARES, othersReachedShare: 0.021 } }, more)
+    expect(lines().filter(line => line?.includes('%'))).toEqual([
+      'Of those who did this, 32.1% came back. Of others like them, 2.1% did.',
+      'Of those who did this, 33.4% came back. Of others like them, 21.2% did.',
+      'These are the people who came since Aug 20. Before that, it was 40.0% against 21.2%.',
+      'Of all new people, 22.0% come back in their second week.',
+    ])
+    const monthly = screen.getAllByRole('cell').map(({ textContent }) => textContent)
+    expect(monthly).toEqual(['33.4%', '21.2%', '33.4%', '21.2%'])
+  })
+
   it('has who the others are by this night', async () => {
     const like = (othersSameKind: boolean) => ({ ...WORKS, comparison: { ...SHARES, othersSameKind } })
     shown('w', 'open')

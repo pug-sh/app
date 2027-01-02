@@ -370,8 +370,8 @@ export const Details = ({
   return (
     <div className={cn(DETAILS, 'text-sm text-pretty')}>
       {failure}
-      {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
-      <div key={String(test?.testTime?.seconds)} className="space-y-2.5 empty:hidden">
+      {/* Keyed by the test and by how shares are written, since a page translator keeps the numbers of before. */}
+      <div key={`${test?.testTime?.seconds} ${format(0)}`} className="space-y-2.5 empty:hidden">
         {attempt && (
           <>
             <Counted attempt={attempt} isReturn={!aim.event} />

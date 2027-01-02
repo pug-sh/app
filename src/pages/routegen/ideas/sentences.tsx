@@ -101,8 +101,9 @@ const Beside = ({
   const isSaid = !!above && !!above.comparison?.othersSameKind === sameKind
   const admitted = above && admittedOf(idea, above) ? undefined : admittedOf(idea, found)
   return (
-    // Keyed by all that can be another one tomorrow, since a page translator would keep what it says today.
-    <Fragment key={[verdict, sameKind, ...Object.values(shares ?? {})].join()}>
+    // Keyed by all that can be another one tomorrow, since a page translator would keep what it says today. The shares
+    // count as they are written, which other shares have a part in.
+    <Fragment key={[verdict, sameKind, ...Object.values(shares ?? {}).map(told.format)].join()}>
       <p>
         {!shares && (
           <Trans>
