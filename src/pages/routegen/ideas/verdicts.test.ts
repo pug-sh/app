@@ -1,7 +1,7 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { at, comparison, INVITED, idea, reaching, SHARES, search, test, UNTESTED, WAITING } from '@/test/ideas'
+import { at, attempt, comparison, INVITED, idea, reaching, SHARES, search, test, UNTESTED, WAITING } from '@/test/ideas'
 import { speak } from '@/test/speak'
 import { allSharesOf, areMostlyCookieless, doNow, obstacleHere, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
@@ -96,6 +96,18 @@ describe('the shares of a row', () => {
     expect(shown(Verdict.HOLDS_UP)).toEqual([0.34, 0.27, 0.4, 0.3, 0.35, 0.28, 0.33, 0.26])
     expect(shown(Verdict.ONLY_KEEN)).toEqual([0.34, 0.27, 0.4, 0.3, 0.36, 0.19, 0.35, 0.28, 0.33, 0.26])
     expect(shown(Verdict.CANNOT_TELL)).toEqual([])
+  })
+
+  it('take them from a try by its own verdict', () => {
+    const shares = { reachedShare: 0.5, othersReachedShare: 0.45, didReachedShare: 0.52, restReachedShare: 0.2 }
+    const shown = (verdict: Verdict) =>
+      allSharesOf(
+        idea({ test: test(Verdict.HOLDS_UP, { comparison: SHARES }) }),
+        attempt({ verdict, comparison: comparison(shares) }),
+      )
+    expect(shown(Verdict.HOLDS_UP)).toEqual([0.34, 0.27, 0.5, 0.45])
+    expect(shown(Verdict.ONLY_KEEN)).toEqual([0.34, 0.27, 0.5, 0.45, 0.52, 0.2])
+    expect(shown(Verdict.NEEDS_MORE_PEOPLE)).toEqual([0.34, 0.27])
   })
 })
 

@@ -435,14 +435,19 @@ describe('Stop trying this', () => {
     expect(document.activeElement).toBe(large())
   })
 
+  // React gives the focus back to what is still there, and would hide that the name had it in between. Who has it
+  // nowhere, as with a mouse, would end up there.
   it('leaves the focus alone where somebody else has stopped it', async () => {
     haveThese(idea({ ...EXPORTED, tries: [RUNS] }))
     const store = await mount()
     button('How does Pug know?').focus()
+    const hadFocus = vi.fn()
+    large().addEventListener('focus', hadFocus)
     haveThese(withTries(EXPORTED, ended(RUNS)))
     shown('i2')
     await act(async () => store.set(loadIdeasAtom))
     expect(offered()).toBeUndefined()
+    expect(hadFocus).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(button('How does Pug know?'))
   })
 
@@ -580,6 +585,9 @@ describe('Done, show me the next one', () => {
     await settle()
     expect(large().textContent).toBe('Save something to the wishlist')
     expect(note()).toBe("Somebody began this anew on Sep 12, so it's still running.")
+    // What runs would stand large again after going on, too.
+    expect(document.activeElement).toBe(button('Stop trying this'))
+    expect(address()).toBe('?idea=w')
   })
 })
 
