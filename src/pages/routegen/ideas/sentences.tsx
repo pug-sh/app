@@ -1,12 +1,13 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import {
   type Comparison,
   type Idea,
   type IdeaTest,
   type SystemComparison,
+  type Try,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { formatOsName } from '@/lib/brand-icons'
@@ -14,7 +15,7 @@ import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { LikeThem, onlyAsActive } from './like-them'
-import { isReturn, limitOf, OLD_MS, type Shares, sharesOf } from './verdicts'
+import { type Found, isReturn, limitOf, OLD_MS, type Shares, sharesOf, sharesShown } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
 // about visits where they reach something on the same day, with its name.
@@ -70,10 +71,75 @@ const Compared = ({ shares, format, result }: Told) => {
   )
 }
 
-/** What lies between those who did it and others like them, in exact shares. */
-export const InShares = ({ verdict, ...told }: Told & { verdict: Verdict }) => (
-  <p>{verdict === Verdict.ONLY_KEEN ? <AtFirstSight {...told} /> : <Compared {...told} />}</p>
-)
+const FAINT = 'text-muted-foreground'
+
+// Whether it says anything of others like them.
+const isCompared = (found: Found) => !!sharesShown(found) || found.verdict === Verdict.CANNOT_TELL
+
+// What to admit where the others were only as active. Keen people can only make an idea look better than it is.
+const admittedOf = ({ event }: Idea, { verdict, comparison }: Found) => {
+  const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
+  return looksGood && !comparison?.othersSameKind ? onlyAsActive(event) : undefined
+}
+
+// What lies between those who did it and others like them, and who these are. What another one says above it about the
+// others isn't said again.
+const Beside = ({
+  idea,
+  found,
+  above,
+  ...told
+}: {
+  idea: Idea
+  found: Found
+  above?: Found
+} & Omit<Told, 'shares'>) => {
+  if (!isCompared(found)) return null
+  const { verdict, comparison } = found
+  const shares = sharesShown(found)
+  const sameKind = !!comparison?.othersSameKind
+  const isSaid = !!above && !!above.comparison?.othersSameKind === sameKind
+  const admitted = above && admittedOf(idea, above) ? undefined : admittedOf(idea, found)
+  return (
+    // Keyed by all that can be another one tomorrow, since a page translator would keep what it says today.
+    <Fragment key={[verdict, sameKind, ...Object.values(shares ?? {})].join()}>
+      <p>
+        {!shares && (
+          <Trans>
+            Those who did this came back no more often than others like them, but clearly more often than others who
+            were just as active over the whole first day. What people do last in a visit can look like this whether it
+            brings them back or not.
+          </Trans>
+        )}
+        {shares && verdict === Verdict.ONLY_KEEN && <AtFirstSight shares={shares} {...told} />}
+        {shares && verdict !== Verdict.ONLY_KEEN && <Compared shares={shares} {...told} />}
+      </p>
+      {!isSaid && (
+        <p className={FAINT}>
+          <LikeThem event={idea.event} sameKind={sameKind} />
+        </p>
+      )}
+      {admitted && (
+        <p>
+          {admitted}
+          {sentenceGap()}
+          <Trans>Part of the difference may just show who is keen.</Trans>
+        </p>
+      )}
+    </Fragment>
+  )
+}
+
+/** The same of those who came since somebody began to try it, and what that can't tell. */
+export const SinceTried = ({ idea, attempt, ...told }: { idea: Idea; attempt: Try } & Omit<Told, 'shares'>) => {
+  const limit = limitOf(idea, attempt)
+  return (
+    <>
+      <Beside idea={idea} found={attempt} {...told} />
+      {limit && <p className={FAINT}>{limit}</p>}
+    </>
+  )
+}
 
 const dayOf = (time?: Timestamp) => {
   const date = tsToDate(time)
@@ -190,21 +256,19 @@ const ageOf = ({ comparisonTime }: IdeaTest, now: Date) => {
   return t`These numbers are from ${day}.`
 }
 
-const FAINT = 'text-muted-foreground'
-
 export const Sentences = ({
   idea,
+  attempt,
   result,
   format,
-  isTried = false,
   now = new Date(),
 }: {
   idea: Idea
-  // Whether it follows what came of a try, which has numbers of its own.
-  isTried?: boolean
+  // The try whose own numbers stand above these.
+  attempt?: Try
   now?: Date
 } & Omit<Told, 'shares'>) => {
-  const { event, test } = idea
+  const { test } = idea
   if (!test) return null
 
   const { verdict, comparison } = test
@@ -216,7 +280,7 @@ export const Sentences = ({
   )
   if (verdict === Verdict.NEEDS_MORE_PEOPLE) {
     // Then that is what stands large, and nothing of it does beside a try.
-    if (!comparison?.didCount || isTried) return null
+    if (!comparison?.didCount || attempt) return null
     return (
       <>
         <p className={FAINT}>
@@ -228,55 +292,24 @@ export const Sentences = ({
     )
   }
 
-  const sameKind = !!comparison?.othersSameKind
-  const { now: shares, before } = sharesOf(idea)
-  const ofEverybody = isTried && !before && <p>{t`Over all the months so far, also before you tried it:`}</p>
-  // More people wouldn't help, and there is no number whose age matters.
-  if (verdict === Verdict.CANNOT_TELL) {
-    return (
-      <>
-        {ofEverybody}
-        <p>
-          <Trans>
-            Those who did this came back no more often than others like them, but clearly more often than others who
-            were just as active over the whole first day. What people do last in a visit can look like this whether it
-            brings them back or not.
-          </Trans>
-        </p>
-        <p className={FAINT}>
-          <LikeThem event={event} sameKind={sameKind} />
-        </p>
-      </>
-    )
-  }
+  const above = attempt && isCompared(attempt) ? attempt : undefined
+  const beside = (
+    <>
+      {attempt && !sharesOf(idea).before && <p>{t`Over all the months so far, also before you tried it:`}</p>}
+      <Beside idea={idea} found={test} above={above} format={format} result={result} />
+    </>
+  )
+  // More people wouldn't help, and there is no number whose age matters. A try that came to the same has said it above.
+  if (verdict === Verdict.CANNOT_TELL) return attempt?.verdict === verdict ? null : beside
 
-  const told = shares && { shares, format, result }
-  // Keen people can only make an idea look better than it is.
-  const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
-  const onlyActive = looksGood && !sameKind && onlyAsActive(event)
   const times = verdict === Verdict.NOT_THROUGHOUT && comparison && notThroughout(comparison)
   const limit = limitOf(idea)
   return (
     <>
-      {ofEverybody}
-      {told && (
-        <>
-          <InShares verdict={verdict} {...told} />
-          <p className={FAINT}>
-            <LikeThem event={event} sameKind={sameKind} />
-          </p>
-        </>
-      )}
-      {onlyActive && (
-        <p>
-          {onlyActive}
-          {sentenceGap()}
-          <Trans>Part of the difference may just show who is keen.</Trans>
-        </p>
-      )}
+      {beside}
       {times && <p>{times}</p>}
       {verdict === Verdict.HOLDS_UP && comparison && <Systems systems={comparison.systems} />}
-      <Since idea={idea} format={format} isTried={isTried} />
+      <Since idea={idea} format={format} isTried={!!attempt} />
       {step}
       {age && <p>{age}</p>}
       {result && test.cookielessCount > 0n && (
@@ -284,7 +317,7 @@ export const Sentences = ({
           <Trans>Some came without cookies. Pug can't tell whether those had reached {result} on an earlier day.</Trans>
         </p>
       )}
-      {limit && <p className={FAINT}>{limit}</p>}
+      {limit && limit !== (above && limitOf(idea, above)) && <p className={FAINT}>{limit}</p>}
     </>
   )
 }

@@ -26,13 +26,13 @@ import { type Aim, triedFor } from './aims'
 import { IdeaLinks } from './idea-links'
 import { deleteIdeaAtom, renameIdeaAtom, type TestRun, testIdeaAtom } from './ideas.atoms'
 import { HowFew, MissedNights, missesNights } from './no-answer'
-import { InShares, Sentences } from './sentences'
+import { Sentences, SinceTried } from './sentences'
 import { ReplaceGoal, SetAsGoal } from './set-as-goal'
 import { shareFormat } from './shares'
 import { RawEvent, ResultName } from './thing-name'
 import { Counted, EarlierTries } from './trying'
 import { useIsHere } from './use-is-here'
-import { allSharesOf, DAY_MS, isEarly, monthsOf, sharesOf, sharesSince } from './verdicts'
+import { allSharesOf, DAY_MS, isEarly, monthsOf, sharesOf } from './verdicts'
 
 const QUIET = 'font-normal text-muted-foreground'
 const HEAD = cn('pb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider')
@@ -363,7 +363,6 @@ export const Details = ({
   const all = isCounted ? Number(test.reachedCount) / Number(test.arrivalCount) : undefined
   // One way of writing for every share, since they are there to be compared.
   const format = shareFormat(...allSharesOf(idea, attempt), ...(all === undefined ? [] : [all]))
-  const since = attempt && sharesSince(attempt)
   const offersGoal = !goalId && canSet && can('create', 'goal')
   // A new test moves nothing on that somebody is trying, and how old the last one is doesn't matter then.
   const offersTest = !isUntested && !isFound && (!attempt || !!attempt.endTime)
@@ -373,9 +372,13 @@ export const Details = ({
       {failure}
       {/* Keyed by the test, since a page translator keeps the numbers of the one before. */}
       <div key={String(test?.testTime?.seconds)} className="space-y-2.5 empty:hidden">
-        {attempt && <Counted attempt={attempt} isReturn={!aim.event} />}
-        {since && <InShares verdict={attempt.verdict} shares={since} format={format} result={result} />}
-        <Sentences idea={idea} result={result} format={format} isTried={!!attempt} now={now} />
+        {attempt && (
+          <>
+            <Counted attempt={attempt} isReturn={!aim.event} />
+            <SinceTried idea={idea} attempt={attempt} format={format} result={result} />
+          </>
+        )}
+        <Sentences idea={idea} attempt={attempt} result={result} format={format} now={now} />
         <p className="text-muted-foreground empty:hidden">
           <Everybody idea={idea} share={all === undefined ? undefined : format(all)} result={result} />
         </p>

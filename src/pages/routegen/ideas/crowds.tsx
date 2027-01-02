@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { formatCount } from '@/lib/intl'
@@ -32,9 +33,8 @@ const Group = ({
             of > 10_000 ? 'text-[min(1.25rem,5cqi)]' : 'text-[min(1.5rem,6cqi)]',
           )}
         >
-          <Trans context="so many people of a round number of them">
-            {some} of {all}
-          </Trans>
+          {/* Not a <Trans>, of which a page translator would keep the numbers from the night before. */}
+          {t({ message: `${some} of ${all}`, context: 'so many people of a round number of them' })}
         </span>{' '}
         <span className="block text-sm">{children}</span>
       </p>

@@ -1,6 +1,7 @@
 import { act, cleanup, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Try, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { pageEvent } from '@/test/goal-events'
 import { CALL, have } from '@/test/goals'
 import {
   at,
@@ -442,14 +443,17 @@ describe('how Pug knows', () => {
 
   // Those of the idea are about everybody, and may say something else.
   const ALSO_BEFORE = 'Over all the months so far, also before you tried it:'
+  const LIKE_THEM =
+    'Others like them came in the same month, on the same system and, on a website, from the same source. They were just as new here, and just as active until then.'
   const inShares = (said: (string | undefined)[]) =>
     said.filter(line => line === ALSO_BEFORE || /^(Of those who|Of the visits|At first)/.test(line ?? ''))
 
   it('has who came back of those who did it since, and says that the rest is about everybody', async () => {
     const comparison = { reachedShare: 0.204, othersReachedShare: 0.198 }
     const said = await known(attempt({ result: TryResult.DID_NOT_HELP, verdict: NO_DIFFERENCE, comparison }))
-    expect(said.slice(said.findIndex(line => line?.startsWith('Counted'))).slice(1, 4)).toEqual([
+    expect(said.slice(said.findIndex(line => line?.startsWith('Counted'))).slice(1, 5)).toEqual([
       'Of those who did this, 20% came back. Of others like them, 20% did.',
+      LIKE_THEM,
       ALSO_BEFORE,
       'Of those who did this, 33% came back. Of others like them, 21% did.',
     ])
@@ -489,6 +493,94 @@ describe('how Pug knows', () => {
       ALSO_BEFORE,
       'Of those who did this, 33% came back. Of others like them, 21% did.',
     ])
+  })
+
+  // Others like them are a comparison and not an experiment, whatever the idea's own test has to say.
+  describe('and what it can not tell', () => {
+    const CAUSE = "This can't tell whether it's what brought them back. They may have had another reason for both."
+    const AWAY = "This can't tell whether it's what kept them away. They may have had another reason for both."
+    const TWO_WAYS =
+      'Those who did this came back no more often than others like them, but clearly more often than others who were just as active over the whole first day. What people do last in a visit can look like this whether it brings them back or not.'
+    const ACTIVE =
+      'Hardly anybody opened other pages and not this one, so Pug could only go by how active they were. Part of the difference may just show who is keen.'
+    const AS_MANY = LIKE_THEM.replace('just as active until then', 'had opened as many other pages by then')
+    const ALL = { didCount: 30n, reachedShare: 0.334, othersReachedShare: 0.212 }
+
+    // All but the numbers, from where the try's own stand.
+    const told = async (
+      [verdict, init]: [Verdict, Init?],
+      [tested, all]: [Verdict, Init?],
+      more: Partial<Parameters<typeof idea>[0]> = {},
+    ) => {
+      haveIdeas(
+        idea({
+          ...wish([attempt({ verdict, comparison: { ...SHARES, ...init?.comparison } })]),
+          test: test(tested, { comparison: { ...ALL, ...all?.comparison } }),
+          ...more,
+        }),
+      )
+      shown('w', 'open')
+      await mount()
+      const said = lines()
+      return said
+        .slice(said.findIndex(line => line?.startsWith('Counted')) + 1)
+        .filter(line => !/^(Of |At first)/.test(line ?? ''))
+    }
+
+    it.each<[string, Verdict, Verdict, string[]]>([
+      ['too few before', HOLDS_UP, NEEDS_MORE_PEOPLE, [LIKE_THEM, CAUSE]],
+      ['no difference before', HOLDS_UP, NO_DIFFERENCE, [LIKE_THEM, CAUSE, ALSO_BEFORE]],
+      ['the same before', HOLDS_UP, HOLDS_UP, [LIKE_THEM, CAUSE, ALSO_BEFORE]],
+      ['part of the time', NOT_THROUGHOUT, HOLDS_UP, [LIKE_THEM, CAUSE, ALSO_BEFORE]],
+      ['the other way', OTHER_WAY, HOLDS_UP, [LIKE_THEM, AWAY, ALSO_BEFORE, CAUSE]],
+      ['no difference since', NO_DIFFERENCE, HOLDS_UP, [LIKE_THEM, ALSO_BEFORE, CAUSE]],
+      ['no difference at all', NO_DIFFERENCE, NO_DIFFERENCE, [LIKE_THEM, ALSO_BEFORE]],
+      ['two ways', CANNOT_TELL, HOLDS_UP, [TWO_WAYS, LIKE_THEM, ALSO_BEFORE, CAUSE]],
+      ['two ways before', HOLDS_UP, CANNOT_TELL, [LIKE_THEM, CAUSE, ALSO_BEFORE, TWO_WAYS]],
+      ['two ways all along', CANNOT_TELL, CANNOT_TELL, [TWO_WAYS, LIKE_THEM]],
+      ['too few since', NEEDS_MORE_PEOPLE, HOLDS_UP, [ALSO_BEFORE, LIKE_THEM, CAUSE]],
+      ['too few at all', NEEDS_MORE_PEOPLE, NEEDS_MORE_PEOPLE, []],
+    ])('goes by the try, and says nothing twice: %s', async (_, verdict, tested, said) => {
+      expect(await told([verdict], [tested])).toEqual(said)
+    })
+
+    it('is about visits where they are to reach a goal', async () => {
+      have(CALL)
+      const outcome = TO_CALL
+      expect(await told([HOLDS_UP], [NEEDS_MORE_PEOPLE], { outcome })).toEqual([
+        LIKE_THEM,
+        "This can't tell whether it's what led them there. They may have had another reason for both.",
+      ])
+    })
+
+    // So few came since that hardly any of them opened other pages and not this one.
+    it('says each time who the others are where those are not the same', async () => {
+      const event = pageEvent('/pricing')
+      const sameKind = { comparison: { othersSameKind: true } }
+      expect(await told([HOLDS_UP], [HOLDS_UP, sameKind], { event })).toEqual([
+        LIKE_THEM,
+        ACTIVE,
+        CAUSE,
+        ALSO_BEFORE,
+        AS_MANY,
+      ])
+      cleanup()
+      expect(await told([HOLDS_UP, sameKind], [HOLDS_UP], { event })).toEqual([
+        AS_MANY,
+        CAUSE,
+        ALSO_BEFORE,
+        LIKE_THEM,
+        ACTIVE,
+      ])
+      cleanup()
+      expect(await told([HOLDS_UP], [HOLDS_UP], { event })).toEqual([LIKE_THEM, ACTIVE, CAUSE, ALSO_BEFORE])
+    })
+
+    // Keen people only make it look better than it is.
+    it('has nothing to admit where it does not look good', async () => {
+      const event = pageEvent('/pricing')
+      expect(await told([OTHER_WAY], [NO_DIFFERENCE], { event })).toEqual([LIKE_THEM, AWAY, ALSO_BEFORE])
+    })
   })
 
   describe('from the last test of the idea', () => {
@@ -576,12 +668,12 @@ describe('how Pug knows', () => {
 })
 
 describe('on a page that a browser has translated', () => {
-  const reload = async (before: Init, after: Init, outcome?: typeof TO_CALL) => {
-    if (outcome) have(CALL)
-    haveIdeas(wish([attempt(before)], outcome))
+  const reload = async (before: Init, after: Init, more: Partial<Parameters<typeof idea>[0]> = {}) => {
+    if (more.outcome) have(CALL)
+    haveIdeas(idea({ ...wish([attempt(before)]), ...more }))
     const store = await mount()
     translatePage(document.body)
-    haveIdeas(wish([attempt(after)], outcome))
+    haveIdeas(idea({ ...wish([attempt(after)]), ...more }))
     await act(async () => store.set(loadIdeasAtom))
   }
 
@@ -590,6 +682,39 @@ describe('on a page that a browser has translated', () => {
     expect(answerTo(MORE)).toBe('Yes: 7 of 100 new visitors, and 3 before.')
     expect(answerTo(BACK)).toBe("Yes: 32 of 100, and 21 of 100 similar people who don't do it.")
     expect(lines().slice(-2)).toEqual(['32 of 100 who do it come back', "21 of 100 similar people who don't"])
+  })
+
+  // The crowds were there before, so nothing of them is drawn anew.
+  it('has how many do it by this night', async () => {
+    await reload({ since: count([140, 2000]) }, { since: count([160, 2000]) })
+    expect(lines().slice(-2)).toEqual(['8 of 100 new visitors do it now', '3 of 100 did it before'])
+  })
+
+  it('has how many come back by this night, also behind it', async () => {
+    shown('w', 'open')
+    await reload(WORKS, { ...WORKS, comparison: { ...SHARES, reachedShare: 0.354 } })
+    expect(lines()).toContain('35 of 100 who do it come back')
+    expect(lines()).toContain('Of those who did this, 35% came back. Of others like them, 21% did.')
+  })
+
+  it('has who the others are by this night', async () => {
+    const like = (othersSameKind: boolean) => ({ ...WORKS, comparison: { ...SHARES, othersSameKind } })
+    shown('w', 'open')
+    await reload(like(false), like(true), { event: pageEvent('/pricing') })
+    const others = lines().filter(line => line?.startsWith('Others like them came'))
+    expect(others.map(line => line?.split('They were ')[1])).toEqual([
+      'just as new here, and had opened as many other pages by then.',
+      'just as new here, and just as active until then.',
+    ])
+  })
+
+  // React would take out words of its own that the translator has put others in place of.
+  it('has another verdict of this night behind it', async () => {
+    const keen = { didReachedShare: 0.413, restReachedShare: 0.19, reachedShare: 0.384, othersReachedShare: 0.38 }
+    shown('w', 'open')
+    await reload({ verdict: ONLY_KEEN, comparison: keen }, { verdict: NO_DIFFERENCE, comparison: keen })
+    expect(lines()).toContain('Of those who did this, 38% came back. Of others like them, 38% did.')
+    expect(lines().join(' ')).not.toContain('At first it looks good')
   })
 
   it('has what came of it once that is known', async () => {
@@ -607,7 +732,7 @@ describe('on a page that a browser has translated', () => {
   it('asks in the past whether they reached a goal, and who did it then', async () => {
     const unclear = { verdict: CANNOT_TELL, result: TryResult.CANNOT_TELL }
     shown('w')
-    await reload(unclear, { ...unclear, ...ENDED }, TO_CALL)
+    await reload(unclear, { ...unclear, ...ENDED }, { outcome: TO_CALL })
     expect(lines()[4]).toMatch(/^Did they reach “Call us”[?] /)
     expect(lines()[5]).toBe('7 of 100 visitors did it then')
   })

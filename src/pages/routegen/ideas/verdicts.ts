@@ -45,8 +45,14 @@ const isAnswer = (verdict: Verdict) => verdict !== Verdict.NEEDS_MORE_PEOPLE && 
 export const sharesOf = ({ test }: Idea) =>
   test && isAnswer(test.verdict) ? { now: sharesIn(test.comparison), before: sharesIn(test.earlierComparison) } : {}
 
-/** The same of those who came since somebody began to try it. */
-export const sharesSince = ({ verdict, comparison }: Try) => (isAnswer(verdict) ? sharesIn(comparison) : undefined)
+/** What a comparison came to: of everybody in an idea's test, or of those who came since somebody began to try it. */
+export interface Found {
+  verdict: Verdict
+  comparison?: Comparison
+}
+
+/** The shares that are shown of one. */
+export const sharesShown = ({ verdict, comparison }: Found) => (isAnswer(verdict) ? sharesIn(comparison) : undefined)
 
 // Of everybody a test looked at, those who did it. Once they are enough, its comparison is about those alone who came after
 // the idea was written down, with the others in a second one. That one stays from an older test where all came after it.
@@ -106,7 +112,7 @@ const firstSightOf = (shares?: Shares, verdict?: Verdict) =>
 // them.
 export const allSharesOf = (idea: Idea, attempt?: Try) => {
   const { now, before } = sharesOf(idea)
-  const since = attempt && sharesSince(attempt)
+  const since = attempt && sharesShown(attempt)
   return [
     ...[now, before, since].flatMap(shares => (shares ? [shares.did, shares.others] : [])),
     ...firstSightOf(now, idea.test?.verdict),
@@ -121,10 +127,10 @@ export const isTooEarly = (ideas: Idea[]) =>
 
 export const isReturn = ({ outcome }: Pick<Idea | Search, 'outcome'>) => outcome?.kind.case === 'secondWeekReturn'
 
-// What the comparison can't tell, where there is a difference to explain.
-export const limitOf = (idea: Idea) => {
+// What a comparison can't tell, where there is a difference to explain: that of an idea's test, or of a try.
+export const limitOf = (idea: Idea, found: Found | undefined = idea.test) => {
   const isAboutReturn = isReturn(idea)
-  switch (idea.test?.verdict) {
+  switch (found?.verdict) {
     case Verdict.HOLDS_UP:
     case Verdict.NOT_THROUGHOUT:
       return isAboutReturn
