@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
 
@@ -14,7 +14,15 @@ const write = async (text: string | Promise<string>) => {
 }
 
 export function useCopyToClipboard() {
-  const [copied, setCopied] = useState(false)
+  // A new object for each copy, kept while "Copied" shows: each copy gets its own two seconds, even one that lands just as
+  // the last one's run out.
+  const [lastCopy, setLastCopy] = useState<object | null>(null)
+  useEffect(() => {
+    if (!lastCopy) return
+    const timer = setTimeout(() => setLastCopy(last => (last === lastCopy ? null : last)), 2000)
+    return () => clearTimeout(timer)
+  }, [lastCopy])
+
   // Answers whether the text was copied.
   //
   // `context` is the analytics opt-in: pass a stable label (e.g. 'api_key:public', 'sdk_snippet')
@@ -39,9 +47,8 @@ export function useCopyToClipboard() {
       return false
     }
     if (context) trackEvent('copied', { context })
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setLastCopy({})
     return true
   }
-  return { copied, copy }
+  return { copied: lastCopy !== null, copy }
 }
