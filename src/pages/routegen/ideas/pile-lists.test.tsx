@@ -1,9 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Idea, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { pageEvent } from '@/test/goal-events'
-import { CALL, have, inAcme } from '@/test/goals'
+import { CALL, have } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
 import {
   at,
