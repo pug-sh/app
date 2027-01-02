@@ -21,6 +21,16 @@ export interface Aim<Goal> {
 
 const RETURN = 'return'
 
+/**
+ * What the browser keeps of a key. That has the values of an event's filters in it, which can be anything, and what is
+ * kept outlives a sign-out. Two keys can have the same digest, and then the page opens with the wrong one.
+ */
+export const digestOf = (key: string) => {
+  let digest = 0
+  for (let at = 0; at < key.length; at++) digest = (Math.imul(digest, 31) + key.charCodeAt(at)) | 0
+  return digest
+}
+
 export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goals: Goal[]): Aim<Goal> => ({
   key: event ? eventKey(event) : RETURN,
   event,
@@ -72,13 +82,13 @@ export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
 // there is nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
-  { last, isApp, except }: { last?: string; isApp: boolean; except?: EventFilter },
+  { last, isApp, except }: { last?: number; isApp: boolean; except?: EventFilter },
 ) => {
   const others = aims.filter(({ event }) => !event || !sameEvent(event, except))
   const from = others.length > 0 ? others : aims
   const byUse = isApp ? from[0] : from.find(({ goal }) => goal)
   return (
-    from.find(({ key }) => key === last) ??
+    from.find(({ key }) => digestOf(key) === last) ??
     from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
     from.find(({ ideas }) => ideas.length > 0 && !areMostlyCookieless(ideas)) ??
     byUse ??
