@@ -72,13 +72,13 @@ it('draws a formula over the answer, which a query never asks for, and redraws a
   expect(sent.formulas).toEqual([])
   expect(sent.events.map((entry: { hidden: boolean }) => entry.hidden)).toEqual([false, false])
   expect((screen.getByLabelText('Formula') as HTMLInputElement).value).toBe('B / A')
-  // The formula's headline, signups over visits: either row alone would read 40 or 10.
-  expect(await screen.findByText('0.25')).toBeTruthy()
+  // The formula's headline, signups over visits: either row alone would read 40 or 10. The axis can say 0.25 too.
+  expect(await screen.findByText('0.25', { selector: 'p' })).toBeTruthy()
   expect(window.location.search).toContain('fm=')
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Hide from the chart', pressed: true })[0])
   // The visits row's headline, at the precision it shares with the formula's.
-  expect(await screen.findByText('40.00')).toBeTruthy()
+  expect(await screen.findByText('40.00', { selector: 'p' })).toBeTruthy()
   await new Promise(resolve => setTimeout(resolve, 400))
   expect(query).toHaveBeenCalledTimes(1)
 })
