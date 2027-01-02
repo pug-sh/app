@@ -527,8 +527,9 @@ export const ListJourneysResponseSchema: GenMessage<ListJourneysResponse> = /*@_
   messageDesc(file_dashboard_ideas_v1_ideas, 20);
 
 /**
- * Journey is how somebody got to an outcome: their first day when it is coming back, and that day until they did it when
- * it is an event.
+ * Journey is how somebody got to an outcome, told by one visit: the first when it is coming back, and when it is an event the
+ * one on which they did it, until then. When it isn't known which visit that was, as when a server sent their page views, it
+ * is their first 24 hours, or that day until then.
  *
  * @generated from message dashboard.ideas.v1.Journey
  */
@@ -539,14 +540,14 @@ export type Journey = Message<"dashboard.ideas.v1.Journey"> & {
   profile?: Profile | undefined;
 
   /**
-   * The session they came with. Empty when it is unknown, as when a server sent their page view.
+   * The session of that visit. Empty when it isn't known.
    *
    * @generated from field: string session_id = 2;
    */
   sessionId: string;
 
   /**
-   * When they came: for the first time, or for the first time that day when the outcome is an event.
+   * When that visit began.
    *
    * @generated from field: google.protobuf.Timestamp start_time = 3;
    */
@@ -573,9 +574,11 @@ export type Journey = Message<"dashboard.ideas.v1.Journey"> & {
   arrival?: Arrival | undefined;
 
   /**
-   * What they did after they came, at most 4 things, in the order they first did them: those that tell them from other
+   * What they did on that visit, at most 4 things, in the order they first did them: those that tell them from other
    * visitors, events of the project's own before buttons, pages and screens. Empty when they did nothing worth telling. A
-   * button that an event came with is left out, and so is a page that an event or a pressed button came with.
+   * button that an event came with is left out, and so is a page that an event or a pressed button came with. What a server
+   * sent during the visit counts too, or after it and before an event that a server sent as well, though it isn't among that
+   * session's events.
    *
    * @generated from field: repeated dashboard.ideas.v1.Step steps = 7;
    */

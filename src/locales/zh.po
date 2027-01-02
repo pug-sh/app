@@ -7477,9 +7477,13 @@ msgstr "让 AI 助手读取内容"
 msgid "Have an AI assistant use a tool"
 msgstr "让 AI 助手使用工具"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Have an idea of your own?"
-msgstr "有自己的想法？"
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Have an idea what brings people back?"
+msgstr "对于什么能让人们回来，有想法吗？"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Have an idea what leads to “{name}”?"
+msgstr "对于什么能带来“{name}”，有想法吗？"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
@@ -7629,10 +7633,6 @@ msgstr "个人显示设置"
 #: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "How your site loads Pug"
 msgstr "你的网站如何加载 Pug"
-
-#: src/pages/routegen/ideas/try-button.tsx
-msgid "I'm trying this"
-msgstr "我来试试这个"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Icon"
@@ -8089,6 +8089,10 @@ msgstr "跳转到视频的其他位置"
 msgid "Jump to another place in an audio track"
 msgstr "跳转到音频的其他位置"
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Just changed something so that more people do this? Pug compares before and after."
+msgstr "刚做了改动，想让更多人这样做？Pug 会比较改动前后的情况。"
+
 #: src/hooks/use-relative-time.ts
 msgid "just now"
 msgstr "刚刚"
@@ -8431,7 +8435,7 @@ msgid "Let people view this dashboard without an account."
 msgstr "让他人无需账号即可查看此看板。"
 
 #: src/pages/routegen/ideas/idea-form.tsx
-#: src/pages/routegen/ideas/pile-lists.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 msgid "Let Pug test it"
 msgstr "让 Pug 验证"
 
@@ -8690,8 +8694,8 @@ msgid "Look at the cart"
 msgstr "查看购物车"
 
 #: src/pages/routegen/ideas/few-people.tsx
-msgid "Look at the first day of people who came back"
-msgstr "看看回访者的第一天"
+msgid "Look at the first visit of people who came back"
+msgstr "看看回访者的首次访问"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
@@ -12483,6 +12487,10 @@ msgstr "查看转化目标"
 #: src/pages/routegen/insights/constants.ts
 msgid "See how many times people do an event"
 msgstr "查看每个人触发事件的次数"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "See if it works"
+msgstr "看看是否有效"
 
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"

@@ -100,7 +100,7 @@ export const FewPeople = ({
   const title = name ? (
     <Trans>Look at how people reached “{name}”</Trans>
   ) : (
-    <Trans>Look at the first day of people who came back</Trans>
+    <Trans>Look at the first visit of people who came back</Trans>
   )
 
   return (

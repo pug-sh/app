@@ -1,9 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Idea, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { pageEvent } from '@/test/goal-events'
-import { CALL, have, inAcme } from '@/test/goals'
+import { CALL, have } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
 import {
   at,
@@ -445,25 +444,6 @@ it('is closed again for another choice', async () => {
   await press('Call us')
   await press('People coming back')
   await waitFor(() => expect(button('1 more')).toBeTruthy())
-})
-
-it('has an idea of your own below them, for who may write one', async () => {
-  haveIdeas(worth('a_done', 9))
-  await mount()
-  expect(screen.getByText('Have an idea of your own?')).toBeTruthy()
-  await press('Let Pug test it')
-  expect(large().textContent).toBe('What do you think brings people back?')
-  expect(screen.queryByText('Have an idea of your own?')).toBeNull()
-})
-
-it('offers none to who may only look', async () => {
-  haveIdeas(worth('a_done', 9), worth('b_done', 8))
-  await mount(inAcme(OrgRole.VIEWER))
-  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
-    'People coming back',
-    'How does Pug know?',
-    'B done',
-  ])
 })
 
 describe('on a page that a browser has translated', () => {

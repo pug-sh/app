@@ -1,6 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { Plural, Trans } from '@lingui/react/macro'
-import { type ReactNode, type Ref, useId, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
@@ -185,8 +185,6 @@ export const PileLists = ({
   large,
   first,
   onShow,
-  onWrite,
-  writeButton,
 }: {
   piles: ReturnType<typeof pilesOf<Goal>>
   aim: Aim<Goal>
@@ -194,9 +192,6 @@ export const PileLists = ({
   // What stands over the lists.
   first?: ReactNode
   onShow: (id: string) => void
-  // Left out for who may not write one, and while somebody does.
-  onWrite?: () => void
-  writeButton: Ref<HTMLButtonElement>
 }) => {
   const goal = aim.event && <AimName event={aim.event} goal={aim.goal} />
   const others = worth.filter(thing => thing !== large)
@@ -204,7 +199,7 @@ export const PileLists = ({
   // Nobody would find the way back to it from something else.
   const now = trying && trying !== large ? [trying] : []
   const isEmpty = [now, others, notWorth, open, tried].every(({ length }) => length === 0)
-  if (isEmpty && !onWrite && !first) return null
+  if (isEmpty && !first) return null
 
   let worthTitle = isAlso ? t`Also worth trying` : t`Worth trying`
   if (trying) worthTitle = t`Try next`
@@ -229,16 +224,6 @@ export const PileLists = ({
       />
       <List title={t`Can't say yet`} things={open} most={MOST_NAMES} large={large} onShow={onShow} />
       <List title={t`Tried before`} things={tried} most={MOST_NAMES} large={large} onShow={onShow} />
-      {onWrite && (
-        <div className="text-sm print:hidden">
-          <p className="text-muted-foreground">
-            <Trans>Have an idea of your own?</Trans>
-          </p>
-          <button ref={writeButton} type="button" onClick={onWrite} className={TEXT_BUTTON}>
-            <Trans>Let Pug test it</Trans>
-          </button>
-        </div>
-      )}
     </div>
   )
 }

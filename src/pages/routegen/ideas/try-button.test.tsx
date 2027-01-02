@@ -97,7 +97,8 @@ const press = (name: string) =>
     button(name).focus()
     fireEvent.click(button(name))
   })
-const LABELS = /^(I'm trying this|Try this (instead|again)[?]?|Stop trying this[?]?|Done, show me the next one)$/
+const LABELS = /^(See if it works|Try this (instead|again)[?]?|Stop trying this[?]?|Done, show me the next one)$/
+const EXPLAINED = 'Just changed something so that more people do this? Pug compares before and after.'
 // What can be pressed about trying it, or nothing.
 const offered = () => screen.queryByRole('button', { name: LABELS })?.textContent
 // What is said beside that.
@@ -115,15 +116,15 @@ beforeEach(() => {
 })
 afterEach(() => void vi.useRealTimers())
 
-describe("I'm trying this", () => {
+describe('See if it works', () => {
   it('begins with one press, and leaves the focus on what was pressed', async () => {
     haveThese(WISH, INVITED)
     await mount()
     const answer = held()
     ideasRPC.startTry.mockReturnValue(answer.call)
-    const pressed = button("I'm trying this")
+    const pressed = button('See if it works')
     ideasRPC.list.mockClear()
-    await press("I'm trying this")
+    await press('See if it works')
     expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'w' }, expect.anything())
     expect(ideasRPC.list).not.toHaveBeenCalled()
     const list = held()
@@ -152,10 +153,10 @@ describe("I'm trying this", () => {
     await mount()
     ideasRPC.startTry.mockResolvedValue(started(withTries(WISH, NOW)))
     ideasRPC.list.mockRejectedValueOnce(DOWN)
-    await press("I'm trying this")
+    await press('See if it works')
     expect(screen.getByText("Couldn't load the ideas")).toBeTruthy()
-    expect(offered()).toBe("I'm trying this")
-    expect(button("I'm trying this").getAttribute('aria-disabled')).not.toBe('true')
+    expect(offered()).toBe('See if it works')
+    expect(button('See if it works').getAttribute('aria-disabled')).not.toBe('true')
     expect(note()).toBeUndefined()
 
     haveThese(withTries(WISH, NOW), INVITED)
@@ -168,7 +169,7 @@ describe("I'm trying this", () => {
     haveSearches(search({ finds: [WISH, INVITED] }))
     await mount()
     begins(withTries(WISH, NOW))
-    await press("I'm trying this")
+    await press('See if it works')
     expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'w' }, expect.anything())
     expect(large().textContent).toBe('Save something to the wishlist')
     expect(offered()).toBe('Stop trying this')
@@ -204,6 +205,26 @@ describe("I'm trying this", () => {
     await mount(inAcme(role))
     expect(large()).toBeTruthy()
     expect(offered()).toBeUndefined()
+    expect(screen.queryByText(EXPLAINED)).toBeNull()
+  })
+
+  // Nobody can tell from its name that pug begins to count with it.
+  it.each<[string, string, Idea[]]>([
+    ['for the first time', 'See if it works', [WISH]],
+    ['anew', 'Try this again', [withTries(WISH, ended(WORKS))]],
+    ['in place of another one', 'Try this instead', [WISH, withTries(INVITED, RUNS)]],
+  ])('says what it does where it begins %s, and no more once it has', async (_, action, ideas) => {
+    haveThese(...ideas)
+    shown('w')
+    await mount()
+    expect(offered()).toBe(action)
+    expect(screen.getByText(EXPLAINED)).toBeTruthy()
+
+    begins(withTries(WISH, NOW))
+    await press(action)
+    if (offered() === `${action}?`) await press(`${action}?`)
+    expect(offered()).toBe('Stop trying this')
+    expect(screen.queryByText(EXPLAINED)).toBeNull()
   })
 
   // Whichever came last would end the other.
@@ -211,10 +232,10 @@ describe("I'm trying this", () => {
     haveThese(WISH, INVITED)
     await mount()
     ideasRPC.startTry.mockReturnValue(held().call)
-    await press("I'm trying this")
+    await press('See if it works')
     await press('Friend invited')
-    expect(button("I'm trying this").disabled).toBe(true)
-    await press("I'm trying this")
+    expect(button('See if it works').disabled).toBe(true)
+    await press('See if it works')
     expect(ideasRPC.startTry).toHaveBeenCalledOnce()
     expect(note()).toBeUndefined()
   })
@@ -225,10 +246,10 @@ describe("I'm trying this", () => {
     haveThese(WISH, idea({ ...INVITED, outcome: TO_CALL }))
     await mount()
     ideasRPC.startTry.mockReturnValue(held().call)
-    await press("I'm trying this")
+    await press('See if it works')
     await press('Call us')
     expect(large().textContent).toBe('Friend invited')
-    await press("I'm trying this")
+    await press('See if it works')
     expect(ideasRPC.startTry.mock.calls.map(([{ id }]) => id)).toEqual(['w', 'i1'])
   })
 
@@ -240,13 +261,13 @@ describe("I'm trying this", () => {
       'Try this instead',
       ['Friend invited'],
     ],
-    ['stopped it', () => [withTries(WISH, ended(NOW)), INVITED], "I'm trying this", undefined],
+    ['stopped it', () => [withTries(WISH, ended(NOW)), INVITED], 'See if it works', undefined],
   ])('leaves the page as it is where a colleague has %s since', async (_, since, action, now) => {
     haveThese(WISH, INVITED)
     const store = await mount()
     const answer = held()
     ideasRPC.startTry.mockReturnValue(answer.call)
-    await press("I'm trying this")
+    await press('See if it works')
     haveThese(...since())
     await act(async () => store.set(loadIdeasAtom))
     ideasRPC.list.mockRejectedValue(DOWN)
@@ -271,14 +292,14 @@ describe("I'm trying this", () => {
       haveThese(WISH)
       await mount()
       ideasRPC.startTry.mockRejectedValueOnce(err)
-      await press("I'm trying this")
+      await press('See if it works')
       await settle()
       expect(note()).toBe(said)
-      expect(offered()).toBe("I'm trying this")
-      expect(document.activeElement).toBe(button("I'm trying this"))
+      expect(offered()).toBe('See if it works')
+      expect(document.activeElement).toBe(button('See if it works'))
 
       begins(withTries(WISH, NOW))
-      await press("I'm trying this")
+      await press('See if it works')
       expect(note()).toBeUndefined()
     })
 
@@ -286,15 +307,15 @@ describe("I'm trying this", () => {
       haveThese(WISH, INVITED)
       await mount()
       ideasRPC.startTry.mockRejectedValue(new ConnectError('?', Code.Internal))
-      await press("I'm trying this")
+      await press('See if it works')
       await settle()
       expect(note()).toBe(FAILED)
       await press('Friend invited')
-      await press("I'm trying this")
+      await press('See if it works')
       await settle()
       expect(note()).toBe(FAILED)
       await press('Save something to the wishlist')
-      expect(offered()).toBe("I'm trying this")
+      expect(offered()).toBe('See if it works')
       expect(note()).toBeUndefined()
     })
 
@@ -303,7 +324,7 @@ describe("I'm trying this", () => {
       haveThese(WISH, INVITED)
       const store = await mount()
       ideasRPC.startTry.mockRejectedValue(new ConnectError('?', Code.Internal))
-      await press("I'm trying this")
+      await press('See if it works')
       await settle()
       expect(note()).toBe(FAILED)
       for (const theirs of [NOW, ended(NOW)]) {
@@ -311,7 +332,7 @@ describe("I'm trying this", () => {
         await act(async () => store.set(loadIdeasAtom))
         expect(note()).toBeUndefined()
       }
-      expect(offered()).toBe("I'm trying this")
+      expect(offered()).toBe('See if it works')
     })
 
     it('says above the page that it was deleted, and goes on to the next one', async () => {
@@ -322,7 +343,7 @@ describe("I'm trying this", () => {
         haveThese(INVITED)
         throw refusedBecause('IDEA_NOT_FOUND', Code.NotFound)
       })
-      await press("I'm trying this")
+      await press('See if it works')
       await settle()
       expect(said.mock.calls.map(([text]) => text)).toEqual(['This idea was deleted.'])
       expect(large().textContent).toBe('Friend invited')
@@ -386,8 +407,8 @@ describe('Try this instead', () => {
       ideasRPC.list.mockReturnValue(list.call)
       throw ANOTHER_RUNS
     })
-    await press("I'm trying this")
-    expect(button("I'm trying this").getAttribute('aria-disabled')).toBe('true')
+    await press('See if it works')
+    expect(button('See if it works').getAttribute('aria-disabled')).toBe('true')
     const theirs = withTries(INVITED, attempt({ startTime: at('2026-09-12') }))
     await list.land(ideasAnswer([WISH, theirs], { supportsTries: true }))
     expect(large().textContent).toBe('Save something to the wishlist')
@@ -407,10 +428,10 @@ describe('Try this instead', () => {
       set()
       throw ANOTHER_RUNS
     })
-    await press("I'm trying this")
+    await press('See if it works')
     await settle()
     expect(note()).toBe("Couldn't start this. Try again in a while.")
-    expect(offered()).toBe("I'm trying this")
+    expect(offered()).toBe('See if it works')
   })
 })
 
@@ -429,8 +450,8 @@ describe('Stop trying this', () => {
     expect(ideasRPC.stopTry).toHaveBeenCalledExactlyOnceWith({ id: 'i1', tryId: 'runs' }, expect.anything())
     expect(large().textContent).toBe('Friend invited')
     expect(lines()[0]).toBe('Also worth trying: get more new visitors to do this')
-    expect(offered()).toBe("I'm trying this")
-    expect(document.activeElement).toBe(button("I'm trying this"))
+    expect(offered()).toBe('See if it works')
+    expect(document.activeElement).toBe(button('See if it works'))
     expect(namesIn('Tried before')).toBeUndefined()
     expect(address()).toBe('?idea=i1')
   })
@@ -639,8 +660,8 @@ it('offers no test beside it, and always says how Pug knows', async () => {
 
 // An abbreviated month ends in a full stop of its own there.
 it.each([
-  ['ru', '12 сент.', 'Попробую это', 'Перестать это пробовать'],
-  ['pt', '12 de set.', 'Vou tentar isso', 'Parar de tentar isso'],
+  ['ru', '12 сент.', 'Узнать, работает ли это', 'Перестать это пробовать'],
+  ['pt', '12 de set.', 'Ver se funciona', 'Parar de tentar isso'],
 ] as const)('ends no note with a date in %s', async (language, day, start, stop) => {
   speak(language)
   const anew = attempt({ id: 'anew', startTime: at('2026-09-12') })

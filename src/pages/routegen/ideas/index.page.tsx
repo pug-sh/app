@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Lightbulb } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
 import { trackFeature } from '@/analytics/pug'
@@ -15,6 +15,7 @@ import Page from '@/components/layout/page'
 import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { dropGivenEvent, readGivenEvent } from '@/lib/goal-link'
@@ -38,7 +39,7 @@ import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
 import { sendsScreens, useRecognized } from './recognized'
 import { loadSearchesAtom, searchesAtom } from './searches.atoms'
-import { EventName } from './thing-name'
+import { AimName, EventName } from './thing-name'
 import { useIsHere } from './use-is-here'
 import { areMostlyCookieless, isReturn, isTooEarly, obstacleHere } from './verdicts'
 import { WhenMore } from './when-more'
@@ -49,18 +50,48 @@ const BLOCK = 'max-w-full bg-muted-foreground/15'
 // the form would come in the place that is held for them.
 const WAIT_MS = 1000
 
-// The choices, and a name in large between its two lines.
-const Loading = () => (
+// The choices, the way to an idea of one's own for who may write one, and a name in large between its two lines.
+const Loading = ({ canWrite }: { canWrite: boolean }) => (
   <div>
     <span className="sr-only">
       <Trans>Loading</Trans>
     </span>
-    <Skeleton className={`mt-2 mb-11 h-3 w-80 ${BLOCK}`} />
-    <Skeleton className={`h-3 w-64 ${BLOCK}`} />
+    <Skeleton className={`mt-2 h-3 w-80 ${BLOCK}`} />
+    {canWrite && <Skeleton className={`mt-7 h-3 w-72 ${BLOCK}`} />}
+    <Skeleton className={`mt-11 h-3 w-64 ${BLOCK}`} />
     <Skeleton className={`mt-4 h-7 w-96 ${BLOCK}`} />
     <Skeleton className={`mt-5 h-3 w-40 ${BLOCK}`} />
   </div>
 )
+
+// The way to an idea of one's own. It stands over everything and not below the lists, where nobody who has one finds it.
+const OwnIdea = ({
+  aim: { key, event, goal },
+  button,
+  onWrite,
+}: {
+  aim: Aim<Goal>
+  button: Ref<HTMLButtonElement>
+  onWrite: () => void
+}) => {
+  const questionId = useId()
+  const name = event && <AimName event={event} goal={goal} />
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+      {/* Keyed, since a page translator would keep the question of the choice before. */}
+      <span key={key} id={questionId} className="text-sm text-muted-foreground wrap-anywhere">
+        {name ? (
+          <Trans>Have an idea what leads to “{name}”?</Trans>
+        ) : (
+          <Trans>Have an idea what brings people back?</Trans>
+        )}
+      </span>
+      <Button ref={button} size="sm" aria-describedby={questionId} onClick={onWrite}>
+        <Trans>Let Pug test it</Trans>
+      </Button>
+    </div>
+  )
+}
 
 const NoIdeas = () => (
   <div className="flex flex-col items-center py-4 text-center text-sm text-muted-foreground">
@@ -298,35 +329,38 @@ const Ideas = ({
 
   return (
     <>
-      <div className="mb-9 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span id={questionId} className="text-sm text-muted-foreground">
-          <Trans>What do you want more of?</Trans>
-        </span>
-        <div role="group" aria-labelledby={questionId} className="flex flex-wrap gap-1.5">
-          {choices.map(each => {
-            const name = each.event ? (
-              <EventName event={each.event} goal={each.goal} />
-            ) : (
-              <Trans>People coming back</Trans>
-            )
-            // Its room is held until it is known whether that is a choice, or the others would move for it.
-            if (recognizes === null && !each.event && each !== aim) {
-              return (
-                <Skeleton key={each.key} className={cn('h-7 border border-transparent px-2 text-xs', BLOCK)}>
-                  <span className="invisible">{name}</span>
-                </Skeleton>
+      <div className="mb-9 space-y-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span id={questionId} className="text-sm text-muted-foreground">
+            <Trans>What do you want more of?</Trans>
+          </span>
+          <div role="group" aria-labelledby={questionId} className="flex flex-wrap gap-1.5">
+            {choices.map(each => {
+              const name = each.event ? (
+                <EventName event={each.event} goal={each.goal} />
+              ) : (
+                <Trans>People coming back</Trans>
               )
-            }
-            return (
-              <Choice
-                key={each.key}
-                label={<span className="block max-w-60 truncate">{name}</span>}
-                selected={each === aim}
-                onSelect={() => choose(each.event)}
-              />
-            )
-          })}
+              // Its room is held until it is known whether that is a choice, or the others would move for it.
+              if (recognizes === null && !each.event && each !== aim) {
+                return (
+                  <Skeleton key={each.key} className={cn('h-7 border border-transparent px-2 text-xs', BLOCK)}>
+                    <span className="invisible">{name}</span>
+                  </Skeleton>
+                )
+              }
+              return (
+                <Choice
+                  key={each.key}
+                  label={<span className="block max-w-60 truncate">{name}</span>}
+                  selected={each === aim}
+                  onSelect={() => choose(each.event)}
+                />
+              )
+            })}
+          </div>
         </div>
+        {canWrite && !isWriting && <OwnIdea aim={aim} button={writeButton} onWrite={begin} />}
       </div>
       {/* By the page's own room and not the window's, of which the sidebar takes a third on a tablet. */}
       <div className="@container">
@@ -339,8 +373,6 @@ const Ideas = ({
             large={isWriting ? undefined : large}
             first={saysWhen && <WhenMore aim={aim} nightly={nightly} searching={searching} now={now} />}
             onShow={show}
-            onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
-            writeButton={writeButton}
           />
         </div>
       </div>
@@ -458,7 +490,7 @@ const ProjectIdeas = () => {
       )}
       <div className={centerEmpty ? undefined : 'max-w-4xl'}>
         {failure && <LoadError message={failure} retry={retry} disabled={retrying} className="mb-6" />}
-        {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading />}
+        {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading canWrite={canWrite} />}
         {isEmpty && !tried?.failed && <NoIdeas />}
         {shown && !isEmpty && (
           <Ideas

@@ -28,6 +28,7 @@ import {
   WAITING,
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { loadIdeasAtom } from './ideas.atoms'
 
@@ -72,6 +73,70 @@ it('has one thing to try, and beside it what else there is', async () => {
   expect(large().textContent).toBe('Friend invited')
   expect(namesIn('Not worth pushing')).toEqual(['Report exported'])
   expect(namesIn("Can't say yet")).toEqual(['Theme changed'])
+})
+
+// Below the lists nobody who has one would find it, on a phone least of all.
+describe('the way to an idea of your own', () => {
+  const TEST_IT = 'Let Pug test it'
+  const FOR_RETURN = 'Have an idea what brings people back?'
+  const QUESTION = 'What do you think brings people back?'
+  const buttons = () => screen.getAllByRole('button').map(({ textContent }) => textContent)
+
+  it('stands over everything that was found, and leads to the form', async () => {
+    haveIdeas(INVITED, EXPORTED)
+    await mount()
+    expect(buttons().slice(0, 2)).toEqual(['People coming back', TEST_IT])
+    await press(TEST_IT)
+    expect(large().textContent).toBe(QUESTION)
+  })
+
+  it('is about what somebody wants more of', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    await mount()
+    expect(screen.getByRole('button', { name: TEST_IT, description: FOR_RETURN })).toBeTruthy()
+    await press('Call us')
+    const question = screen.getByRole('button', { name: TEST_IT, description: /Call us/ }).previousElementSibling
+    expect(question?.textContent).toBe('Have an idea what leads to “Call us”?')
+    expect(question?.querySelector('[translate="no"]')?.textContent).toBe('Call us')
+    await press(TEST_IT)
+    expect(large().textContent).toBe('What do you think leads to “Call us”?')
+  })
+
+  it('is about another choice too on a page that a browser has translated', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    await mount()
+    translatePage(document.body)
+    await press('Call us')
+    expect(screen.getByText(/^Have an idea/).textContent).toBe('Have an idea what leads to “Call us”?')
+  })
+
+  it('makes way for the form, and has the focus again after it', async () => {
+    haveIdeas(INVITED)
+    await mount()
+    await press(TEST_IT)
+    expect(screen.queryByText(FOR_RETURN)).toBeNull()
+    // The one that sends the form.
+    expect(buttons().filter(name => name === TEST_IT)).toHaveLength(1)
+
+    await press('Cancel')
+    expect(screen.getByText(FOR_RETURN)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: TEST_IT }))
+  })
+
+  it('is not there where the page begins with the form', async () => {
+    haveIdeas()
+    await mount()
+    expect(large().textContent).toBe(QUESTION)
+    expect(screen.queryByText(FOR_RETURN)).toBeNull()
+  })
+
+  it('is not there for who may only look', async () => {
+    haveIdeas(INVITED, EXPORTED)
+    await mount(inAcme(OrgRole.VIEWER))
+    expect(buttons()).toEqual(['People coming back', 'How does Pug know?', 'Report exported'])
+  })
 })
 
 describe('what somebody wants more of', () => {
