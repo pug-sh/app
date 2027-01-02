@@ -22,6 +22,7 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { clickFound } from '@/test/click-found'
 import { DEFAULT_TOP_K } from './top-k'
 
 const { rpc, org } = vi.hoisted(() => ({
@@ -83,7 +84,7 @@ it('sends the chart with its formulas, the events they hide and the view on scre
   fireEvent.click(button() as HTMLElement)
   const popup = await screen.findByRole('dialog', { name: 'Add to dashboard' })
   expect(popup.hasAttribute('data-pug-no-capture')).toBe(true)
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+  await clickFound(screen.findByRole('option', { name: 'Growth' }))
 
   const [tile] = rpc.addTiles.mock.calls[0]?.[0].tiles ?? []
   expect(tile).toMatchObject({
@@ -104,7 +105,7 @@ it('sends the chart with its formulas, the events they hide and the view on scre
 
 const addToGrowth = async () => {
   fireEvent.click(button() as HTMLElement)
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+  await clickFound(screen.findByRole('option', { name: 'Growth' }))
   return rpc.addTiles.mock.calls[0]?.[0].tiles[0]
 }
 const filter = (property: string) => createFilter(property, PropertySource.CUSTOM, FilterOperator.EQUALS, ['x'])
