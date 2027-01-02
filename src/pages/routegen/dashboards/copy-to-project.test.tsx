@@ -298,6 +298,21 @@ it('leaves somebody who opened another project meanwhile where they are', async 
   expect(history.at(-1)).toBe('/p/p3/events')
 })
 
+it('opens the project of the first of two copies, and says that the other one failed', async () => {
+  const { history } = await open()
+  // Both are ready at once, before the page has changed.
+  let answer = (_: unknown) => {}
+  getFilterSchema.mockReturnValue(new Promise(resolve => (answer = resolve)))
+  await pick('Shop')
+  fireEvent.click(await screen.findByRole('button', { name: 'Dashboard menu' }))
+  await screen.findByRole('menu')
+  await pick('Blog')
+  await act(async () => answer(sending('signup')))
+  expect(await screen.findByRole('form', { name: 'Copy to project' })).toBeTruthy()
+  expect(history.at(-1)).toBe('/p/p2/dashboards')
+  expect(toasts.error.mock.calls.map(([text]) => text)).toEqual(['Failed to copy to Blog'])
+})
+
 // The words for this reason advise a shorter time range, which a lookup doesn't have.
 it('says only that the copy failed when the project could not be looked up, and creates nothing', async () => {
   getFilterSchema.mockRejectedValue(refusedBecause('QUERY_TOO_MUCH_MEMORY', Code.ResourceExhausted))
