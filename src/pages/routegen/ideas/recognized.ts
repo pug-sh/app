@@ -19,15 +19,19 @@ const visitorQueries = (page: string) => {
 }
 
 /**
+ * Whether it is an app, which knows its people by their device, also beside a website without cookies. Null until the
+ * events are known.
+ */
+export const sendsScreens = (events: EventNameMeta[] | null) => events && !!resolveNavEvent(events, ['screen_view'])
+
+/**
  * Whether pug would know enough of a project's visitors again to tell who comes back, by those of the last 30 days. Null
  * until that is known, and true where nobody asks or can say.
  */
 export const useRecognized = (events: EventNameMeta[] | null, asks: boolean) => {
   const [range] = useState(defaultRange)
   const granularity = autoGranularity(range)
-  // An app knows its people by their device, also beside a website without cookies.
-  const isApp = !!events && !!resolveNavEvent(events, ['screen_view'])
-  const page = events && !isApp ? resolveNavEvent(events, ['page_view'])?.name : undefined
+  const page = events && !sendsScreens(events) ? resolveNavEvent(events, ['page_view'])?.name : undefined
   const queries = useMemo(() => visitorQueries(page ?? ''), [page])
 
   const known = useTrafficQuery(queries.known, range, granularity, 'ideas-known', { enabled: asks && !!page })

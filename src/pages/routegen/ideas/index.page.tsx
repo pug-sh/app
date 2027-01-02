@@ -36,7 +36,7 @@ import { askForPeopleAtom, usePeople } from './people'
 import { ideasPrefsAtom } from './picked.atoms'
 import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
-import { useRecognized } from './recognized'
+import { sendsScreens, useRecognized } from './recognized'
 import { loadSearchesAtom, searchesAtom } from './searches.atoms'
 import { EventName } from './thing-name'
 import { useIsHere } from './use-is-here'
@@ -366,12 +366,14 @@ const ProjectIdeas = () => {
   const { searches = [], searching = false } = tried ?? {}
   const peopleOf = usePeople()
   const [peopleThen] = useState(() => peopleOf)
-  // A search counts who can be recognized, except in a project's first weeks.
+  // A search counts who can be recognized, except in a project's first weeks. An app keeps the choice whatever that
+  // says, and so does an idea about it.
   const forReturn = { ideas: [], search: searches.find(isReturn) }
   const isCounted = !!forReturn.search && obstacleHere(forReturn)?.is !== 'new'
-  const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn) && !isCounted)
-  const canComeBack = isCounted ? !areMostlyCookieless(forReturn) : recognizes !== false
-  const known = ideas && aimsOf(ideas, goals, canComeBack, searches)
+  const isInDoubt = !!ideas && !ideas.some(isReturn)
+  const lately = useRecognized(events, canWrite && isInDoubt && !isCounted)
+  const recognizes = isInDoubt && areMostlyCookieless(forReturn) ? sendsScreens(events) : lately
+  const known = ideas && aimsOf(ideas, goals, recognizes !== false, searches)
   // Not knowing the goals isn't the same as having none, and the page would ask for a first one.
   const lacksGoals = canWrite && !goals && known?.length === 0
   const aims = lacksGoals ? null : known
@@ -380,8 +382,8 @@ const ProjectIdeas = () => {
   const openingIn = (isApp: boolean) =>
     linkedIn(aims ?? [], ids)?.aim ?? startAim(choices, { last, isApp, except: given })
   const opening = openingIn(startType(events ?? undefined) === 'event')
-  // Only what the project sends can tell them apart then.
-  const isUndecided = !events && openingIn(true) !== openingIn(false)
+  // Only what the project sends can tell them apart then, or whether that is a choice.
+  const isUndecided = !events && (openingIn(true) !== openingIn(false) || (recognizes === null && !opening?.event))
   // Without ideas the page goes by what the project sends, and one about coming back by whether pug can tell. That was
   // counted before where the page showed some already, as on the way back from somebody's visit.
   const isBare = canWrite && (!!given || !opening?.ideas.length)
@@ -400,7 +402,7 @@ const ProjectIdeas = () => {
   }, [load, loadSearches, loadGoals])
   useEffect(dropGivenEvent, [])
   // What the project sends decides how the form opens, so that is read before anyone asks for it.
-  const needsEvents = canWrite || isUndecided
+  const needsEvents = canWrite || isUndecided || recognizes === null
   useEffect(() => {
     if (needsEvents) void readEvents()
   }, [needsEvents, readEvents])

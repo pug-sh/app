@@ -28,7 +28,10 @@ export const isFound = ({ search }: Aim<unknown>, idea: Idea) => !!search?.finds
 /** What somebody in the project wrote down. */
 export const writtenIn = (aim: Aim<unknown>) => aim.ideas.filter(idea => !isFound(aim, idea))
 
-/** How many things were tried for it. The last search doesn't know of what somebody has written down since. */
+/**
+ * How many things were tried for it. The server counts them as it answers, with all that the project has written down
+ * by then, so only what somebody writes down while the page is open can be missing.
+ */
 export const triedFor = ({ ideas, search }: Aim<unknown>) =>
   Math.max(Number(search?.triedCount ?? 0), ideas.filter(({ test }) => test).length)
 

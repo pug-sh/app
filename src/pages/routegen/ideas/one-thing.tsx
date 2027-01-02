@@ -282,7 +282,7 @@ export const OneThing = ({
   const obstacle = obstacleNow(idea, here, now)
   const day = isToldBeside && here?.is === 'new' ? fmtDate(here.answers) : undefined
   const isUntested = !test || obstacle === 'early'
-  const canTest = isUntested && run !== 'running' && can('update', 'idea')
+  const canTest = isUntested && !isFound && run !== 'running' && can('update', 'idea')
   const hasAnswer = !isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE
 
   // What a test changes is written anew, since a page translator would keep the words from before it.

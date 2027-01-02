@@ -17,10 +17,13 @@ import {
   mount,
   SHARES,
   search,
+  searchesAnswer,
   shown,
   test,
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { loadIdeasAtom } from './ideas.atoms'
+import { loadSearchesAtom } from './searches.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -140,10 +143,21 @@ describe('what pug found by itself', () => {
     expect(inLarge().getByText(/^120 people did it so far, it takes about 900/)).toBeTruthy()
     expect(buttons()).toEqual(['More about this'])
   })
+
+  it('has none to offer either where the last one came too early', async () => {
+    vi.setSystemTime(new Date('2026-09-28T12:00:00Z'))
+    const early = test(Verdict.NEEDS_MORE_PEOPLE, { ...TESTED, arrivalCount: 0n, countingStartTime: at('2026-09-12') })
+    haveSearches(search({ finds: [found('tour_taken', undefined, { test: early })] }))
+    shown('tour_taken')
+    await mount()
+    expect(inLarge().getByText('Tested too early')).toBeTruthy()
+    expect(buttons()).toEqual(['More about this'])
+  })
 })
 
 describe('everything about it', () => {
   const months = () => screen.queryByRole('table', { name: 'Month by month' })
+  const FAILED = "Couldn't load everything about this"
 
   it('is asked for as soon as it stands large, and is there once somebody opens it', async () => {
     await mount()
@@ -206,6 +220,103 @@ describe('everything about it', () => {
     // It was there already.
     expect(ideasRPC.get).toHaveBeenCalledTimes(2)
   })
+
+  // The page can be open since before that, and pug doesn't say of it what it said then.
+  describe('after another search', () => {
+    const LATER = { testTime: at('2026-09-25'), comparisonTime: at('2026-09-25') }
+    const SINCE = found('video_played', undefined, {
+      test: test(Verdict.NO_DIFFERENCE, {
+        ...LATER,
+        didCount: SHARES.didCount,
+        comparison: comparison({ ...SHARES, reachedShare: 0.28, months: MONTHS }),
+      }),
+    })
+    const AGAIN = search({ finds: [SINCE], searchTime: LATER.testTime })
+    const searchedAgain = () => haveSearches(AGAIN)
+    const answersSince = () => ideasRPC.get.mockResolvedValue(create(GetResponseSchema, { idea: SINCE }))
+    const down = new ConnectError('down', Code.Unavailable)
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-09-26T12:00:00Z'))
+      shown('video_played', 'open')
+    })
+
+    it('comes with all that this says of it', async () => {
+      answersSince()
+      const again = held()
+      ideasRPC.listSearches
+        .mockResolvedValueOnce(searchesAnswer([search({ finds: [PLAYED] })]))
+        .mockReturnValueOnce(again.call)
+      await mount()
+      expect(inLarge().getByText('Try this next: get more new visitors to do this')).toBeTruthy()
+      expect(inLarge().getByText('Loading')).toBeTruthy()
+
+      await again.land(searchesAnswer([AGAIN]))
+      expect(inLarge().getByText('Not worth pushing')).toBeTruthy()
+      expect(inLarge().getByText(/^Of those who did this, 28% came back/)).toBeTruthy()
+      expect(months()).toBeTruthy()
+      expect(ideasRPC.get).toHaveBeenCalledOnce()
+    })
+
+    // From a copy of the database that is behind. Asking that again and again wouldn't help it.
+    it('has failed where that is not there yet, and comes with the next try', async () => {
+      answersSince()
+      ideasRPC.listSearches.mockImplementation(async () => searchesAnswer([search({ finds: [found('video_played')] })]))
+      await mount()
+      expect(inLarge().getByText(FAILED)).toBeTruthy()
+      expect(inLarge().getByText(/^Of those who did this, 34% came back/)).toBeTruthy()
+      expect(ideasRPC.get).toHaveBeenCalledOnce()
+      expect(ideasRPC.listSearches).toHaveBeenCalledTimes(2)
+
+      searchedAgain()
+      await press('Retry')
+      expect(inLarge().queryByText(FAILED)).toBeNull()
+      expect(inLarge().getByText(/^Of those who did this, 28% came back/)).toBeTruthy()
+      expect(months()).toBeTruthy()
+    })
+
+    it('has not failed because it had before', async () => {
+      ideasRPC.get.mockRejectedValueOnce(down)
+      const store = await mount()
+      expect(inLarge().getByText(FAILED)).toBeTruthy()
+
+      ideasRPC.get.mockReturnValue(held().call)
+      searchedAgain()
+      await act(async () => store.set(loadSearchesAtom))
+      expect(inLarge().queryByText(FAILED)).toBeNull()
+      expect(inLarge().getByText('Loading')).toBeTruthy()
+    })
+
+    it('waits for its own answer, whatever comes of the one before', async () => {
+      const before = held()
+      ideasRPC.get.mockReturnValueOnce(before.call)
+      const store = await mount()
+      const again = held()
+      ideasRPC.get.mockReturnValueOnce(again.call)
+      searchedAgain()
+      await act(async () => store.set(loadSearchesAtom))
+      await before.fail(down)
+      expect(inLarge().queryByText(FAILED)).toBeNull()
+      expect(inLarge().getByText('Loading')).toBeTruthy()
+
+      await again.fail(down)
+      expect(inLarge().getByText(FAILED)).toBeTruthy()
+      expect(button('Retry').getAttribute('aria-disabled')).not.toBe('true')
+    })
+
+    // Nobody would ask again, and it would be loading without end.
+    it('has still failed where the one before is answered after that', async () => {
+      const before = held()
+      ideasRPC.get.mockReturnValueOnce(before.call).mockRejectedValueOnce(down)
+      const store = await mount()
+      searchedAgain()
+      await act(async () => store.set(loadSearchesAtom))
+      expect(inLarge().getByText(FAILED)).toBeTruthy()
+
+      await before.land(create(GetResponseSchema, { idea: whole(PLAYED) }))
+      expect(inLarge().getByText(FAILED)).toBeTruthy()
+      expect(inLarge().queryByText('Loading')).toBeNull()
+    })
+  })
 })
 
 // It keeps its id then. The page can still have it among what pug found, from before.
@@ -222,11 +333,22 @@ describe('what somebody has written down meanwhile', () => {
     expect(screen.queryByText('Video played')).toBeNull()
   })
 
+  it('has the name that it was given, though pug had told everything about it before', async () => {
+    haveIdeas()
+    const store = await mount()
+    expect(large().textContent).toBe('Video played')
+    haveIdeas(idea({ ...whole(PLAYED), displayName: 'Watched the video' }))
+    await act(async () => store.set(loadIdeasAtom))
+    await press('Rename')
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Watched the video')
+  })
+
   // Pug doesn't have it any more until its next search.
   it('is gone once it is deleted', async () => {
     ideasRPC.delete.mockResolvedValue(create(DeleteResponseSchema))
     await mount()
     haveIdeas()
+    haveSearches(search({ finds: [found('help_read', Verdict.NO_DIFFERENCE)] }))
     await press('Delete')
     await press('Delete?')
     expect(large().textContent).not.toBe('Watched the video')

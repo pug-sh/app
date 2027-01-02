@@ -150,11 +150,11 @@ describe('what each verdict says', () => {
     const earlierComparison = comparison({ reachedShare: 0.4, othersReachedShare: 0.3, restReachedShare: 0.2 })
     expect(people(Verdict.STOPPED_HOLDING_UP, { earlierComparison })).toEqual([
       ...OF_PEOPLE,
-      'These are the people who came since Pug first tested this on Aug 1. Before that, it was 40% against 30%.',
+      'These are the people who came since Aug 1. Before that, it was 40% against 30%.',
     ])
     expect(visits(Verdict.STOPPED_HOLDING_UP, { earlierComparison })).toEqual([
       ...OF_VISITS,
-      'These are the visits since Pug first tested this on Aug 1. Before that, it was 40% against 30%.',
+      'These are the visits since Aug 1. Before that, it was 40% against 30%.',
     ])
   })
 
@@ -299,18 +299,18 @@ describe('what a verdict says besides', () => {
     )
   })
 
-  it('counts who came since it was first tested', () => {
+  it('counts who did it since it was written down or found', () => {
     const since = (didCount: bigint, neededCount?: bigint) => ({
       laterComparison: comparison({ didCount, neededCount }),
     })
     expect(people(Verdict.NO_DIFFERENCE, since(64n, 400n))[2]).toBe(
-      '64 people did this since Pug first tested it on Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
+      '64 people did this since Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
     )
     expect(people(Verdict.NO_DIFFERENCE, since(1n))[2]).toBe(
-      '1 person did this since Pug first tested it on Aug 1. Once there are enough of them, the numbers here will be theirs.',
+      '1 person did this since Aug 1. Once there are enough of them, the numbers here will be theirs.',
     )
     expect(visits(Verdict.NO_DIFFERENCE, since(64n, 400n))[2]).toBe(
-      'This was done in 64 visits since Pug first tested it on Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
+      'This was done in 64 visits since Aug 1. Once there are about 400 of them, the numbers here will be theirs.',
     )
     // Some came since, and none of them did it yet.
     expect(people(Verdict.NO_DIFFERENCE, since(0n, 400n))).toEqual(OF_PEOPLE)

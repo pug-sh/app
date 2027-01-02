@@ -182,33 +182,50 @@ describe('why something is not worth pushing', () => {
   })
 
   // The server knows it of every step on the way, also of those that it never tried.
-  it('is that a goal needs it, as a server says that looks by itself', () => {
+  describe('is that a goal needs it, as a server says that looks by itself', () => {
+    const signup = reaching(SIGNUP.event)
+    const order = reaching(ORDER.event)
     const flat = (id: string, init: Partial<Idea> = {}, outcome = BACK) =>
       idea({ ...tested(id, Verdict.NO_DIFFERENCE, {}, outcome), ...init })
-    const reasonsOf = (outcome: typeof BACK, ...finds: Idea[]) => {
-      const aims = aimsOf([], goals, true, [search({ outcome, finds })])
-      const { notWorth } = pilesOf(aims[outcome === BACK ? 0 : 2], aims)
+    const STEP = flat('step', { stepToGoalIds: ['g2'] })
+    type Rest = { ideas?: Idea[]; has?: typeof goals | null }
+    // It has looked into all three, and found these for the one.
+    const reasonsOf = (outcome: typeof BACK, finds: Idea[], { ideas = [], has = goals }: Rest = {}) => {
+      const searched = (to: typeof BACK, outcomeGoalId = '') =>
+        search({ outcome: to, outcomeGoalId, finds: to === outcome ? finds : [] })
+      const aims = aimsOf(ideas, has, true, [searched(BACK), searched(signup, 'g1'), searched(order, 'g2')])
+      const { notWorth } = pilesOf(aims[[BACK, signup, order].indexOf(outcome)], aims)
       return Object.fromEntries(notWorth.map(({ idea: { id }, reason }) => [id, reason]))
     }
-    expect(
-      reasonsOf(
-        BACK,
-        flat('plain'),
-        flat('step', { stepToGoalIds: ['g2'] }),
-        flat('leads', { holdsUpForGoalIds: ['g1'] }),
-      ),
-    ).toEqual({ plain: 'same', step: 'needed', leads: 'needed' })
 
-    const order = reaching(ORDER.event)
-    expect(
-      reasonsOf(
-        order,
-        // Half of those who ordered had done it, and an order is what this is about.
-        flat('own', { stepToGoalIds: ['g2'], outcomeGoalId: 'g2' }, order),
-        flat('both', { stepToGoalIds: ['g2', 'g1'], outcomeGoalId: 'g2' }, order),
-        flat('returns', { holdsUpForSecondWeekReturn: true }, order),
-      ),
-    ).toEqual({ own: 'same', both: 'needed', returns: 'needed' })
+    it('of a step on the way, and of what is worth trying for it', () => {
+      const leads = flat('leads', { holdsUpForGoalIds: ['g1'] })
+      expect(reasonsOf(BACK, [flat('plain'), STEP, leads])).toEqual({ plain: 'same', step: 'needed', leads: 'needed' })
+    })
+
+    it('but not of a step to what this is about', () => {
+      const own = flat('own', { stepToGoalIds: ['g2'], outcomeGoalId: 'g2' }, order)
+      const both = flat('both', { stepToGoalIds: ['g2', 'g1'], outcomeGoalId: 'g2' }, order)
+      const returns = flat('returns', { holdsUpForSecondWeekReturn: true }, order)
+      expect(reasonsOf(order, [own, both, returns])).toEqual({ own: 'same', both: 'needed', returns: 'needed' })
+    })
+
+    // It keeps its id, and pug hasn't looked into the event that took the place of the other.
+    it('but not of a goal that is another event since', () => {
+      const has = [SIGNUP, { id: 'g2', event: buttonEvent('Book') }]
+      expect(reasonsOf(BACK, [STEP], { has })).toEqual({ step: 'same' })
+      expect(reasonsOf(BACK, [STEP], { has: [SIGNUP] })).toEqual({ step: 'same' })
+    })
+
+    it('also where the goals could not be read', () => {
+      expect(reasonsOf(BACK, [STEP], { has: null })).toEqual({ step: 'needed' })
+    })
+
+    // Somebody wrote it down, and pug tests that at once.
+    it('or as an idea says since', () => {
+      const ideas = [tested('since', Verdict.HOLDS_UP, {}, order)]
+      expect(reasonsOf(BACK, [flat('since')], { ideas })).toEqual({ since: 'needed' })
+    })
   })
 
   it('goes by everybody who did it, and not by those alone that were compared', () => {

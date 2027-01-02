@@ -718,8 +718,8 @@ msgid "{did, plural, one {# person did it so far.} other {# people did it so far
 msgstr "{did, plural, one {Это пока сделал # человек.} few {Это пока сделали # человека.} many {Это пока сделали # человек.} other {Это пока сделали # человека.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {# person did this since Pug first tested it on {day}.} other {# people did this since Pug first tested it on {day}.}}"
-msgstr "{did, plural, one {С {day}, когда Pug проверил это впервые, это сделал # человек.} few {С {day}, когда Pug проверил это впервые, это сделали # человека.} many {С {day}, когда Pug проверил это впервые, это сделали # человек.} other {С {day}, когда Pug проверил это впервые, это сделали # человека.}}"
+msgid "{did, plural, one {# person did this since {day}.} other {# people did this since {day}.}}"
+msgstr "{did, plural, one {С {day} это сделал # человек.} few {С {day} это сделали # человека.} many {С {day} это сделали # человек.} other {С {day} это сделали # человека.}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {It was done in # visit so far, it takes about {needed}, around {day}.} other {It was done in # visits so far, it takes about {needed}, around {day}.}}"
@@ -734,8 +734,8 @@ msgid "{did, plural, one {It was done in # visit so far.} other {It was done in 
 msgstr "{did, plural, one {Это пока сделали в # визите.} few {Это пока сделали в # визитах.} many {Это пока сделали в # визитах.} other {Это пока сделали в # визита.}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {This was done in # visit since Pug first tested it on {day}.} other {This was done in # visits since Pug first tested it on {day}.}}"
-msgstr "{did, plural, one {С {day}, когда Pug проверил это впервые, это сделали в # визите.} few {С {day}, когда Pug проверил это впервые, это сделали в # визитах.} many {С {day}, когда Pug проверил это впервые, это сделали в # визитах.} other {С {day}, когда Pug проверил это впервые, это сделали в # визита.}}"
+msgid "{did, plural, one {This was done in # visit since {day}.} other {This was done in # visits since {day}.}}"
+msgstr "{did, plural, one {С {day} это сделали в # визите.} few {С {day} это сделали в # визитах.} many {С {day} это сделали в # визитах.} other {С {day} это сделали в # визита.}}"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -14199,12 +14199,12 @@ msgid "These apply to every verified domain, including ones verified later. Veri
 msgstr "Эти настройки действуют для всех подтверждённых доменов, включая подтверждённые позже. Сначала подтвердите домен."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the people who came since Pug first tested this on {day}."
-msgstr "Здесь только те, кто пришёл с {day}, когда Pug проверил это впервые."
+msgid "These are the people who came since {day}."
+msgstr "Здесь только те, кто пришёл {day} или позже."
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the visits since Pug first tested this on {day}."
-msgstr "Здесь только визиты с {day}, когда Pug проверил это впервые."
+msgid "These are the visits since {day}."
+msgstr "Здесь только визиты, которые были {day} или позже."
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "These dates hold too many events to list. Pick a shorter time range."

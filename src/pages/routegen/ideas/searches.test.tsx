@@ -354,6 +354,66 @@ describe('what somebody can want more of', () => {
     expect(insightsRPC.query).not.toHaveBeenCalled()
   })
 
+  // An app knows its people by their device, and a search counts them along with the visitors of its website.
+  describe('in an app where a search knows hardly anybody again', () => {
+    const FEW = { ...LONG_AGO, arrivalCount: 40n, cookielessCount: 9000n, finds: [TAKEN] }
+    const OPENED = found('form_opened', Verdict.HOLDS_UP, { outcome: TO_CALL })
+    const forCall = () => search({ ...LONG_AGO, outcome: TO_CALL, finds: [OPENED] })
+    const roles = [
+      ['who may write', OrgRole.MEMBER],
+      ['who may only look', OrgRole.VIEWER],
+    ] as const
+    const holdEvents = () => {
+      const sends = held()
+      insightsRPC.getFilterSchema.mockReturnValue(sends.call)
+      return async (...names: string[]) => {
+        await sends.land(eventsAnswer(...names))
+        await settle()
+      }
+    }
+
+    it.each(roles)('is coming back as well, for %s', async (_, role) => {
+      haveEvents('page_view', 'screen_view')
+      haveSearches(search(FEW), forCall())
+      await mount(inAcme(role))
+      expect(choices()).toEqual(['People coming back', 'Call us'])
+      expect(insightsRPC.query).not.toHaveBeenCalled()
+    })
+
+    it.each(roles)('holds its place until that is known to be one, for %s', async (_, role) => {
+      const land = holdEvents()
+      haveSearches(search(FEW), forCall())
+      await mount(inAcme(role))
+      expect(large().textContent).toBe('Form opened')
+      expect(choices()).toEqual(['Call us'])
+      const room = screen.getByRole('group', { name: 'What do you want more of?' }).firstElementChild
+      expect(room?.getAttribute('data-slot')).toBe('skeleton')
+
+      await land('screen_view')
+      expect(choices()).toEqual(['People coming back', 'Call us'])
+      expect(chosen()).toBe('Call us')
+    })
+
+    it.each(roles)('waits for that where the page would open with it, for %s', async (_, role) => {
+      have()
+      const land = holdEvents()
+      haveSearches(search(FEW))
+      await mount(inAcme(role))
+      expect(screen.getByText('Loading')).toBeTruthy()
+      await land('screen_view')
+      expect(chosen()).toBe('People coming back')
+    })
+
+    // Nobody has to know then whether it is an app.
+    it('is one at once where somebody has an idea about it', async () => {
+      holdEvents()
+      haveIdeas(WAITING)
+      haveSearches(search(FEW), forCall())
+      await mount()
+      expect(choices()).toEqual(['People coming back', 'Call us'])
+    })
+  })
+
   // A search counts nobody in a project's first weeks.
   it('goes by the visitors of the last days where pug is new', async () => {
     await see(search({ arrivalCount: 0n, countingStartTime: at('2026-09-12') }))
@@ -451,6 +511,7 @@ describe('who may only look', () => {
 describe('the request', () => {
   const TOO_EARLY = 'Too early to say what brings people back. Until then:'
   const FAILED = "Couldn't load what Pug found"
+  const BOTH = ['Video played', 'Theme changed']
 
   it('goes out with the others, and the page comes once it is answered', async () => {
     haveIdeas(WAITING)
@@ -488,6 +549,30 @@ describe('the request', () => {
     expect(large().textContent).toBe('Video played')
     expect(screen.queryByText(FAILED)).toBeNull()
     expect(ideasRPC.list).toHaveBeenCalledOnce()
+  })
+
+  // The page opens with what it knew, and the answer comes after that.
+  it.each([
+    ['can fail on the way back to the page, which leaves everything there', Code.Unavailable, [BOTH, BOTH]],
+    ['takes away what whoever looks may not see any more', Code.PermissionDenied, [['Theme changed'], []]],
+  ])('%s', async (_, code, [withoutFinds, withoutIdeas]) => {
+    const left = () => BOTH.filter(name => screen.queryAllByText(name).length > 0)
+    haveIdeas(WAITING)
+    haveSearches(search({ finds: [PLAYED] }))
+    const store = await mount()
+    expect(left()).toEqual(BOTH)
+    cleanup()
+
+    ideasRPC.listSearches.mockRejectedValue(new ConnectError('no', code))
+    await mount(store)
+    expect(screen.getByText(FAILED)).toBeTruthy()
+    expect(left()).toEqual(withoutFinds)
+    cleanup()
+
+    ideasRPC.list.mockRejectedValue(new ConnectError('no', code))
+    await mount(store)
+    expect(screen.getByText("Couldn't load the ideas")).toBeTruthy()
+    expect(left()).toEqual(withoutIdeas)
   })
 
   it('is asked again with the ideas where both failed, which the page says once', async () => {

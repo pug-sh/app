@@ -137,8 +137,8 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
   )
 }
 
-// How it goes with those who came after it was first tested, whom nobody can have looked at before. Once they are
-// enough for an answer, the numbers are theirs. That is when somebody wrote it down, or when pug tried it by itself.
+// How it goes with those who came after somebody wrote it down, or after pug tried it by itself, whom nobody can have
+// looked at before. Once they are enough for an answer, the numbers are theirs.
 const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
@@ -148,9 +148,7 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     const others = format(before.others)
     return (
       <p>
-        {isReturn(idea)
-          ? t`These are the people who came since Pug first tested this on ${day}.`
-          : t`These are the visits since Pug first tested this on ${day}.`}
+        {isReturn(idea) ? t`These are the people who came since ${day}.` : t`These are the visits since ${day}.`}
         {sentenceGap()}
         {t`Before that, it was ${did} against ${others}.`}
       </p>
@@ -164,12 +162,12 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     <p>
       {isReturn(idea)
         ? plural(did, {
-            one: `# person did this since Pug first tested it on ${day}.`,
-            other: `# people did this since Pug first tested it on ${day}.`,
+            one: `# person did this since ${day}.`,
+            other: `# people did this since ${day}.`,
           })
         : plural(did, {
-            one: `This was done in # visit since Pug first tested it on ${day}.`,
-            other: `This was done in # visits since Pug first tested it on ${day}.`,
+            one: `This was done in # visit since ${day}.`,
+            other: `This was done in # visits since ${day}.`,
           })}
       {sentenceGap()}
       {needed

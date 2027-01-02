@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { type Idea, OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent } from '@/test/goal-events'
-import { BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
+import { at, BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
 import { type Aim, aimsOf, choicesOf, digestOf, isFound, startAim, triedFor } from './aims'
 
 const PRICING = pageEvent('/pricing', '/pricing/')
@@ -184,16 +184,22 @@ describe('what pug tried by itself', () => {
     expect(listed(aimsOf([about('b', paid)], goals, false, searches)).at(-1)).toEqual(['paid', ['b']])
   })
 
-  // The last search can be a week old.
-  it('counts what somebody has written down since', () => {
+  // The server counts when it is asked, and not when it searched, which can be a week ago.
+  it('counts everything once that was tried', () => {
     const count = (ideas: Idea[], triedCount: bigint) => {
       const last = search({ finds: [waiting('x'), waiting('y')], triedCount })
       return triedFor(aimsOf(ideas, [], true, [last])[0])
     }
     expect(count([], 2n)).toBe(2)
-    expect(count([waiting('a')], 2n)).toBe(3)
+    // Somebody has written it down after the search, and before the page asked.
+    const since = idea({ ...waiting('a'), createTime: at('2026-09-19') })
+    expect(count([since], 3n)).toBe(3)
+    // Another one, or what pug had found, while the page is open.
+    expect(count([since, waiting('b')], 3n)).toBe(4)
+    expect(count([since, waiting('x')], 3n)).toBe(3)
+    // Not tested yet.
     expect(count([about('a')], 2n)).toBe(2)
-    // Three others were the project's own, which has deleted them.
+    // Three more are the project's own, and its list could not be loaded since.
     expect(count([], 5n)).toBe(5)
   })
 

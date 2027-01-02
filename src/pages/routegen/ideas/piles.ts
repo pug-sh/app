@@ -53,11 +53,11 @@ const isNeeded = <Goal>(idea: Idea, event: EventFilter, aim: Aim<Goal>, aims: Ai
   // What isn't a goal is nothing that somebody needs.
   const others = aims.filter(other => other.key !== aim.key && (!other.event || other.goal))
   if (others.some(other => sameEvent(other.event, event))) return true
-  // A server that looks by itself knows it of everything that people did, and not only of what was tried for a goal.
-  if (aims.some(({ search }) => search)) {
-    const goalIds = [...idea.stepToGoalIds, ...idea.holdsUpForGoalIds]
-    return idea.holdsUpForSecondWeekReturn || goalIds.some(id => id !== idea.outcomeGoalId)
-  }
+  // A server that looks by itself knows it of everything that people did, and not only of what was tried for a goal. It
+  // names goals by their ids. One that is another event since keeps its id, but has no search here any more.
+  const goalIds = [...idea.stepToGoalIds, ...idea.holdsUpForGoalIds]
+  const isSaid = ({ key, search }: Aim<Goal>) => key !== aim.key && !!search && goalIds.includes(search.outcomeGoalId)
+  if (idea.holdsUpForSecondWeekReturn || aims.some(isSaid)) return true
   return others.some(other =>
     other.ideas.some(
       each => sameEvent(each.event, event) && (pileOf(each) === 'worth' || (!!other.goal && isOnTheWay(each))),

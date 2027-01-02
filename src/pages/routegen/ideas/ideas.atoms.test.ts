@@ -10,9 +10,23 @@ import {
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { globex, HEADERS, held, inAcme } from '@/test/goals'
+import { acme, globex, HEADERS, held, inAcme } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
-import { at, BACK, EXPORTED, haveIdeas, INVITED, idea, ideasAnswer, SHARES, test, UNTESTED } from '@/test/ideas'
+import {
+  at,
+  BACK,
+  EXPORTED,
+  haveIdeas,
+  haveSearches,
+  INVITED,
+  idea,
+  ideasAnswer,
+  SHARES,
+  search,
+  searchesAnswer,
+  test,
+  UNTESTED,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import {
   deleteIdeaAtom,
@@ -24,6 +38,7 @@ import {
   testRunsAtom,
   writeIdeaAtom,
 } from './ideas.atoms'
+import { loadSearchesAtom, searchesAtom } from './searches.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -89,6 +104,30 @@ describe('the list', () => {
 
     expect(ids(store)).toEqual(['i1'])
     expect(store.get(ideasAtom)).toMatchObject({ available: true, failed: true })
+  })
+
+  it('is still there on the way back to its project where that fails meanwhile', async () => {
+    const store = await loaded(INVITED)
+    const again = held()
+    ideasRPC.list.mockReturnValueOnce(again.call)
+    const loading = store.set(loadIdeasAtom)
+    store.set(activeProjectAtom, globex)
+    await again.fail(new ConnectError('down', Code.Unavailable))
+    await loading
+
+    store.set(activeProjectAtom, acme)
+    expect(ids(store)).toEqual(['i1'])
+    expect(store.get(ideasAtom)).toMatchObject({ available: true, failed: true })
+  })
+
+  it.each([
+    ['whoever asks may not see it any more', Code.PermissionDenied, { available: true, failed: true }],
+    ['an older server has taken over', Code.Unimplemented, { available: false, failed: false }],
+  ])('goes once %s', async (_, code, rest) => {
+    const store = await loaded(INVITED)
+    ideasRPC.list.mockRejectedValue(new ConnectError('no', code))
+    await store.set(loadIdeasAtom)
+    expect(store.get(ideasAtom)).toEqual({ projectId: 'p1', ideas: null, nightlyTest: null, ...rest })
   })
 
   it('tells a server without ideas from one that failed', async () => {
@@ -323,6 +362,44 @@ describe('renaming and deleting', () => {
 
     expect(ideasRPC.delete).toHaveBeenCalledExactlyOnceWith({ id: 'i1' }, HEADERS)
     expect(ids(store)).toEqual(['i2'])
+  })
+
+  // Pug had found it before somebody wrote it down, and doesn't have it any more until its next search.
+  describe('what pug had found', () => {
+    const names = (store: Store) => store.get(searchesAtom)?.searches.flatMap(({ finds }) => finds.map(({ id }) => id))
+    beforeEach(() => void ideasRPC.delete.mockResolvedValue(create(DeleteResponseSchema)))
+
+    it('does not come back with an answer from before it was deleted', async () => {
+      const store = await loaded(INVITED)
+      const before = held()
+      ideasRPC.listSearches.mockReturnValueOnce(before.call)
+      const loading = store.set(loadSearchesAtom)
+      haveSearches(search({ finds: [EXPORTED] }))
+      await store.set(deleteIdeaAtom, INVITED)
+      await before.land(searchesAnswer([search({ finds: [INVITED] })]))
+      await loading
+      expect(names(store)).toEqual(['i2'])
+    })
+
+    it('goes before pug is asked again', async () => {
+      const store = await loaded(INVITED)
+      haveSearches(search({ finds: [INVITED, EXPORTED] }))
+      await store.set(loadSearchesAtom)
+      ideasRPC.listSearches.mockReturnValue(held().call)
+      await store.set(deleteIdeaAtom, INVITED)
+      expect(names(store)).toEqual(['i2'])
+    })
+
+    it('is not asked for in a project that was opened meanwhile', async () => {
+      const store = await loaded(INVITED)
+      const deleted = held()
+      ideasRPC.delete.mockReturnValue(deleted.call)
+      const deleting = store.set(deleteIdeaAtom, INVITED)
+      store.set(activeProjectAtom, globex)
+      await deleted.land(create(DeleteResponseSchema))
+      await deleting
+      expect(ideasRPC.listSearches).not.toHaveBeenCalled()
+    })
   })
 
   // Somebody else can have deleted it, and the list says so.

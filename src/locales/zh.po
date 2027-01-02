@@ -718,8 +718,8 @@ msgid "{did, plural, one {# person did it so far.} other {# people did it so far
 msgstr "{did, plural, other {目前有#人这样做过。}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {# person did this since Pug first tested it on {day}.} other {# people did this since Pug first tested it on {day}.}}"
-msgstr "{did, plural, other {自 Pug 在{day}首次验证以来，有#人这样做过。}}"
+msgid "{did, plural, one {# person did this since {day}.} other {# people did this since {day}.}}"
+msgstr "{did, plural, other {{day}以来，有#人这样做过。}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {It was done in # visit so far, it takes about {needed}, around {day}.} other {It was done in # visits so far, it takes about {needed}, around {day}.}}"
@@ -734,8 +734,8 @@ msgid "{did, plural, one {It was done in # visit so far.} other {It was done in 
 msgstr "{did, plural, other {目前有#次访问中有人这样做过。}}"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "{did, plural, one {This was done in # visit since Pug first tested it on {day}.} other {This was done in # visits since Pug first tested it on {day}.}}"
-msgstr "{did, plural, other {自 Pug 在{day}首次验证以来，有#次访问中有人这样做过。}}"
+msgid "{did, plural, one {This was done in # visit since {day}.} other {This was done in # visits since {day}.}}"
+msgstr "{did, plural, other {{day}以来，有#次访问中有人这样做过。}}"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -14199,12 +14199,12 @@ msgid "These apply to every verified domain, including ones verified later. Veri
 msgstr "这些设置适用于所有已验证的域名，包括以后验证的域名。请先验证一个域名。"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the people who came since Pug first tested this on {day}."
-msgstr "这里只统计 Pug 在{day}首次验证之后到来的人。"
+msgid "These are the people who came since {day}."
+msgstr "这里只统计{day}及之后到来的人。"
 
 #: src/pages/routegen/ideas/sentences.tsx
-msgid "These are the visits since Pug first tested this on {day}."
-msgstr "这里只统计 Pug 在{day}首次验证之后的访问。"
+msgid "These are the visits since {day}."
+msgstr "这里只统计{day}及之后的访问。"
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "These dates hold too many events to list. Pick a shorter time range."

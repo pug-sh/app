@@ -10,7 +10,7 @@ import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { tsToDate } from '@/lib/timestamp'
 import { choiceOf, goalName } from '../goals/goal-event'
 import { createGoalAtom, updateGoalAtom } from '../goals/goals.atoms'
-import { forgetFindAtom } from './searches.atoms'
+import { forgetFindAtom, leftOf } from './searches.atoms'
 
 interface ProjectIdeas {
   projectId: string
@@ -49,7 +49,7 @@ export const loadIdeasAtom = atom(null, async (get, set) => {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the ideas failed', err)
     if (get(generationAtom) !== generation) return
-    const { ideas = null, nightlyTest = null } = get(ideasAtom) ?? {}
+    const { ideas = null, nightlyTest = null } = leftOf(get(resultAtom), projectId, err) ?? {}
     set(resultAtom, { projectId, ideas, nightlyTest, available, failed: available })
   }
 })
@@ -166,7 +166,7 @@ export const deleteIdeaAtom = atom(null, async (get, set, { id }: Idea) => {
   const project = get(projectAtom)
   try {
     await get(ideasRPCAtom).delete({ id }, { headers: project.headers })
-    set(forgetFindAtom, id)
+    set(forgetFindAtom, id, project.id)
     set(changeIdeasAtom, project, ideas => ideas.filter(each => each.id !== id))
   } catch (err) {
     set(changeIdeasAtom, project)

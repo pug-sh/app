@@ -27,6 +27,13 @@ export const searchesAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
+// An older server has taken over, or whoever looks may not see it any more. Nothing from before is left then.
+const OVER = new Set([Code.Unimplemented, Code.PermissionDenied])
+
+/** What stays of an earlier answer after a failure, if that was about the same project. */
+export const leftOf = <Result extends { projectId: string }>(result: Result | null, projectId: string, err: unknown) =>
+  result?.projectId === projectId && !(err instanceof ConnectError && OVER.has(err.code)) ? result : undefined
+
 export const loadSearchesAtom = atom(null, async (get, set) => {
   const projectId = get(activeProjectAtom)?.id
   if (!projectId) return
@@ -34,7 +41,9 @@ export const loadSearchesAtom = atom(null, async (get, set) => {
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
   try {
-    const { searches, searching } = await get(ideasRPCAtom).listSearches({}, { headers: get(projectHeaderAtom) })
+    // The page waits for them, and has the project's own ideas to show without them.
+    const options = { headers: get(projectHeaderAtom), timeoutMs: 10_000 }
+    const { searches, searching } = await get(ideasRPCAtom).listSearches({}, options)
     if (get(generationAtom) !== generation) return
     set(resultAtom, { projectId, searches, searching, failed: false })
   } catch (err) {
@@ -42,16 +51,19 @@ export const loadSearchesAtom = atom(null, async (get, set) => {
     const failed = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (failed) console.error('Loading what pug tried failed', err)
     if (get(generationAtom) !== generation) return
-    const { searches = [], searching = false } = get(searchesAtom) ?? {}
+    const left = leftOf(get(resultAtom), projectId, err)
+    const { searches = [], searching = false } = left ?? {}
     set(resultAtom, { projectId, searches, searching, failed })
+    if (!left) set(wholesAtom, new Map())
   }
 })
 
 /**
  * Takes out something that pug found, once it was somebody's idea and is deleted. Pug doesn't have it any more until
- * its next search, but the page can, from before somebody wrote it down.
+ * its next search, but the page can, from before somebody wrote it down. So can an answer that is still on its way,
+ * which doesn't count once they are asked for again.
  */
-export const forgetFindAtom = atom(null, (_get, set, id: string) =>
+export const forgetFindAtom = atom(null, (get, set, id: string, projectId?: string) => {
   set(
     resultAtom,
     result =>
@@ -63,8 +75,9 @@ export const forgetFindAtom = atom(null, (_get, set, id: string) =>
           return search
         }),
       },
-  ),
-)
+  )
+  if (get(activeProjectAtom)?.id === projectId) void set(loadSearchesAtom)
+})
 
 // By their ids, those of them that were asked for with everything that their test says.
 export const wholesAtom = atom<ReadonlyMap<string, Idea>>(new Map())
@@ -72,19 +85,26 @@ export const wholesAtom = atom<ReadonlyMap<string, Idea>>(new Map())
 const testedMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
 
 /**
- * Something that pug tried, with its months and systems, which a search leaves out. Nothing as long as only older ones
- * are there.
+ * Something that pug tried, with its months and systems, which a search leaves out. Only those of the same test, or they
+ * would stand beside the numbers of another one.
  */
 export const wholeOf = (find: Idea, wholes: ReadonlyMap<string, Idea>) => {
   const whole = wholes.get(find.id)
-  return whole && testedMs(whole) >= testedMs(find) ? whole : undefined
+  return whole && testedMs(whole) === testedMs(find) ? whole : undefined
 }
 
 /** Asks for that, and says whether it came. */
 export const loadWholeAtom = atom(null, async (get, set, find: Idea) => {
+  const projectId = get(activeProjectAtom)?.id
   try {
     const { idea } = await get(ideasRPCAtom).get({ id: find.id }, { headers: get(projectHeaderAtom) })
-    if (idea) set(wholesAtom, wholes => new Map(wholes).set(find.id, idea))
+    if (!idea) return false
+    set(wholesAtom, wholes => {
+      const there = wholes.get(find.id)
+      return there && testedMs(there) > testedMs(idea) ? wholes : new Map(wholes).set(find.id, idea)
+    })
+    // Pug has looked again meanwhile, and all else that the page says is from before that.
+    if (testedMs(idea) > testedMs(find) && get(activeProjectAtom)?.id === projectId) await set(loadSearchesAtom)
     return !!wholeOf(find, get(wholesAtom))
   } catch (err) {
     console.error('Reading what pug tried failed', err)
