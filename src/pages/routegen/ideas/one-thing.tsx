@@ -300,9 +300,10 @@ export const OneThing = ({
         />
       )}
       <div className="mt-7 space-y-3 print:hidden">
+        {/* Just: pug compares with the four weeks before the press, so long after the change nothing would differ. */}
         {action && !thing.trying && (
           <p className="text-sm text-muted-foreground text-pretty">
-            <Trans>Changed something so that more people do this? Pug compares before and after.</Trans>
+            <Trans>Just changed something so that more people do this? Pug compares before and after.</Trans>
           </p>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">

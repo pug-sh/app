@@ -4348,10 +4348,6 @@ msgstr "更改已保存的事件"
 msgid "Changed plan"
 msgstr "已更改套餐"
 
-#: src/pages/routegen/ideas/one-thing.tsx
-msgid "Changed something so that more people do this? Pug compares before and after."
-msgstr "为了让更多人这样做，做了改动吗？Pug 会比较改动前后的情况。"
-
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Changed the default granularity"
 msgstr "更改了默认粒度"
@@ -8092,6 +8088,10 @@ msgstr "跳转到视频的其他位置"
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Jump to another place in an audio track"
 msgstr "跳转到音频的其他位置"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Just changed something so that more people do this? Pug compares before and after."
+msgstr "刚做了改动，想让更多人这样做？Pug 会比较改动前后的情况。"
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"

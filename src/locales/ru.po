@@ -4348,10 +4348,6 @@ msgstr "Изменить сохранённое событие"
 msgid "Changed plan"
 msgstr "Тариф изменён"
 
-#: src/pages/routegen/ideas/one-thing.tsx
-msgid "Changed something so that more people do this? Pug compares before and after."
-msgstr "Что-то изменили, чтобы это делало больше людей? Pug сравнит, как было до и после."
-
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Changed the default granularity"
 msgstr "Детализация по умолчанию изменена"
@@ -8092,6 +8088,10 @@ msgstr "Перемотать видео"
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Jump to another place in an audio track"
 msgstr "Перемотать аудио"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Just changed something so that more people do this? Pug compares before and after."
+msgstr "Недавно что-то изменили, чтобы это делало больше людей? Pug сравнит, как было до и после."
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"

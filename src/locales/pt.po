@@ -4348,10 +4348,6 @@ msgstr "Alterar o evento salvo"
 msgid "Changed plan"
 msgstr "Mudou de plano"
 
-#: src/pages/routegen/ideas/one-thing.tsx
-msgid "Changed something so that more people do this? Pug compares before and after."
-msgstr "Mudou algo para que mais pessoas façam isso? O Pug compara o antes e o depois."
-
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Changed the default granularity"
 msgstr "Granularidade padrão alterada"
@@ -8092,6 +8088,10 @@ msgstr "Pular para outro ponto de um vídeo"
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Jump to another place in an audio track"
 msgstr "Pular para outro ponto de um áudio"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Just changed something so that more people do this? Pug compares before and after."
+msgstr "Acabou de mudar algo para que mais pessoas façam isso? O Pug compara o antes e o depois."
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"

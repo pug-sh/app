@@ -98,7 +98,7 @@ const press = (name: string) =>
     fireEvent.click(button(name))
   })
 const LABELS = /^(See if it works|Try this (instead|again)[?]?|Stop trying this[?]?|Done, show me the next one)$/
-const EXPLAINED = 'Changed something so that more people do this? Pug compares before and after.'
+const EXPLAINED = 'Just changed something so that more people do this? Pug compares before and after.'
 // What can be pressed about trying it, or nothing.
 const offered = () => screen.queryByRole('button', { name: LABELS })?.textContent
 // What is said beside that.
