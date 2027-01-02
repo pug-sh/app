@@ -37,29 +37,24 @@ export const ideasAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
-/** Reads the list, and hands on what came of that by itself: another one can have been asked for since. */
-export const loadIdeasAtom = atom(null, async (get, set): Promise<{ ideas?: Idea[]; error?: unknown }> => {
+export const loadIdeasAtom = atom(null, async (get, set) => {
   const projectId = get(activeProjectAtom)?.id
-  if (!projectId) return {}
+  if (!projectId) return
 
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
   try {
     const answer = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
+    if (get(generationAtom) !== generation) return
     const { ideas, supportsTries: canTry } = answer
-    if (get(generationAtom) === generation) {
-      const nightlyTest = tsToDate(answer.nightlyTestTime)
-      set(resultAtom, { projectId, ideas, nightlyTest, canTry, available: true, failed: false })
-    }
-    return { ideas }
+    const nightlyTest = tsToDate(answer.nightlyTestTime)
+    set(resultAtom, { projectId, ideas, nightlyTest, canTry, available: true, failed: false })
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the ideas failed', err)
-    if (get(generationAtom) === generation) {
-      const { ideas = null, nightlyTest = null, canTry = false } = leftOf(get(resultAtom), projectId, err) ?? {}
-      set(resultAtom, { projectId, ideas, nightlyTest, canTry, available, failed: available })
-    }
-    return { error: err }
+    if (get(generationAtom) !== generation) return
+    const { ideas = null, nightlyTest = null, canTry = false } = leftOf(get(resultAtom), projectId, err) ?? {}
+    set(resultAtom, { projectId, ideas, nightlyTest, canTry, available, failed: available })
   }
 })
 

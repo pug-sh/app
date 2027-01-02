@@ -74,9 +74,10 @@ export const TryButton = ({
   const { idea, trying } = thing
   const start = useSetAtom(startTryAtom)
   const stop = useSetAtom(stopTryAtom)
-  // The question belongs to what it was about, which can change under it.
-  const [asked, setAsked] = useState<Action>()
-  const isAsking = asked === action
+  // The question belongs to what it was about, which can change under it: what to do, and the try that it would end.
+  const question = `${action} ${running}`
+  const [asked, setAsked] = useState<string>()
+  const isAsking = asked === question
   const takeBack = () => setAsked(undefined)
   const button = useTakeBack(isAsking, takeBack)
   const isHere = useIsHere()
@@ -89,7 +90,7 @@ export const TryButton = ({
 
   const act = async () => {
     if (asksFirst(action) && !isAsking) {
-      setAsked(action)
+      setAsked(question)
       return
     }
     onPress()
@@ -120,11 +121,11 @@ export const TryButton = ({
   )
 }
 
-// What these say to do is about a chart.
-const ABOUT_CHARTS = ['QUERY_TOO_SLOW', 'QUERY_TOO_MUCH_MEMORY', 'QUERY_OUT_OF_TIME', 'TOO_MANY_QUERIES']
+// What the first ones say to do is about a chart. The last one is left where the page can't show what runs instead.
+const UNSAID = ['QUERY_TOO_SLOW', 'QUERY_TOO_MUCH_MEMORY', 'QUERY_OUT_OF_TIME', 'TOO_MANY_QUERIES', 'IDEA_TRY_RUNNING']
 
 const whyFailed = (err: unknown, failed: string) =>
-  ABOUT_CHARTS.includes(errorReason(err) ?? '') ? failed : rpcErrorMessage(err, failed)
+  UNSAID.includes(errorReason(err) ?? '') ? failed : rpcErrorMessage(err, failed)
 
 /** What the last press came to, where nothing else on the page says it. */
 export const TryNote = ({ press, thing, rival }: { press?: Press; thing: Thing<Goal>; rival?: Thing<Goal> }) => {

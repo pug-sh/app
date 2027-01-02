@@ -12,24 +12,12 @@ import {
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { CALL, globex, HEADERS, held, inAcme } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
-import {
-  at,
-  attempt,
-  EXPORTED,
-  haveIdeas,
-  haveSearches,
-  INVITED,
-  idea,
-  ideasAnswer,
-  reaching,
-  search,
-  WAITING,
-} from '@/test/ideas'
+import { at, attempt, EXPORTED, haveIdeas, haveSearches, INVITED, idea, reaching, search, WAITING } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { refusedBecause } from '@/test/rpc-errors'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
 import { loadSearchesAtom, searchesAtom } from './searches.atoms'
-import { runningFor, runningTry } from './tries'
+import { runningTry, turnsFor } from './tries'
 import { pressesAtom, pressOf, startTryAtom, stopTryAtom } from './tries.atoms'
 
 vi.mock('@/api/rpc', async () => {
@@ -61,13 +49,9 @@ type Store = Awaited<ReturnType<typeof loaded>>
 const ideasIn = (store: Store) => store.get(ideasAtom)?.ideas ?? []
 // What runs, as the names of the ideas.
 const running = (store: Store) => ideasIn(store).flatMap(each => (runningTry(each) ? [each.id] : []))
-const pressed = (store: Store, each: Idea) =>
-  pressOf(store.get(pressesAtom), each.id, runningFor(each, ideasIn(store))?.attempt.id)
-// The first answer of the list, and then none, so that it can't be what shows the change.
-const listOnce = (...ideas: Idea[]) => {
-  ideasRPC.list.mockImplementationOnce(async () => ideasAnswer(ideas))
-  ideasRPC.list.mockImplementation(() => held().call)
-}
+const pressed = (store: Store, each: Idea) => pressOf(store.get(pressesAtom), each.id, turnsFor(each, ideasIn(store)))
+// No answer of the list from now on, so that it can't be what shows the change.
+const holdList = () => void ideasRPC.list.mockImplementation(() => held().call)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -75,14 +59,14 @@ beforeEach(() => {
 })
 
 describe('beginning to try an idea', () => {
-  it('asks for the list first, and shows it before the list is read again', async () => {
+  it('shows it before the list is read again', async () => {
     const store = await loaded(INVITED, EXPORTED)
-    listOnce(INVITED, EXPORTED)
+    holdList()
     const answer = held()
     ideasRPC.startTry.mockReturnValue(answer.call)
     const starting = store.set(startTryAtom, INVITED)
-    await vi.waitFor(() => expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'i1' }, HEADERS))
-    expect(ideasRPC.list).toHaveBeenCalledExactlyOnceWith({}, HEADERS)
+    expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'i1' }, HEADERS)
+    expect(ideasRPC.list).not.toHaveBeenCalled()
     expect(pressed(store, INVITED)).toEqual({ is: 'starting' })
     expect(running(store)).toEqual([])
 
@@ -90,7 +74,7 @@ describe('beginning to try an idea', () => {
     await starting
     expect(running(store)).toEqual(['i1'])
     expect(pressed(store, INVITED)).toBeUndefined()
-    expect(ideasRPC.list).toHaveBeenCalledTimes(2)
+    expect(ideasRPC.list).toHaveBeenCalledExactlyOnceWith({}, HEADERS)
     expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'ideas.try', featureName: 'Try an idea' })
   })
 
@@ -99,67 +83,126 @@ describe('beginning to try an idea', () => {
     ideasRPC.startTry.mockReturnValue(held().call)
     void store.set(startTryAtom, INVITED)
     void store.set(startTryAtom, INVITED)
-    await vi.waitFor(() => expect(ideasRPC.startTry).toHaveBeenCalledOnce())
-    expect(ideasRPC.list).toHaveBeenCalledOnce()
+    expect(ideasRPC.startTry).toHaveBeenCalledOnce()
   })
 
   // The server ends that one, and two of them would seem to run until the list comes.
-  it('ends what was tried for the same, and nothing else', async () => {
+  it('names and ends what was tried for the same, and nothing else', async () => {
     const other = withTries(EXPORTED, attempt({ id: 'other' }))
     const forCall = withTries(idea({ ...WAITING, outcome: reaching(CALL.event ?? {}) }), attempt({ id: 'call' }))
     const store = await loaded(INVITED, other, forCall)
-    listOnce(INVITED, other, forCall)
+    holdList()
     ideasRPC.startTry.mockResolvedValue(started(INVITED))
     await store.set(startTryAtom, INVITED, 'other')
 
+    expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'i1', replacedTryId: 'other' }, HEADERS)
     expect(running(store)).toEqual(['i1', 'i3'])
     expect(ideasIn(store)[1].tries[0].endTime).toEqual(NOW.startTime)
     // What the page has read already is never changed in its place.
     expect(other.tries[0].endTime).toBeUndefined()
   })
 
+  // More has become of that one than of this one, which says nothing about what the list knows of this one.
+  it('shows it beside something that was tried twice before', async () => {
+    const ended = [attempt({ id: 'a', endTime: at('2026-09-10') }), attempt({ id: 'b', endTime: at('2026-09-05') })]
+    const store = await loaded(INVITED, withTries(EXPORTED, ...ended))
+    holdList()
+    ideasRPC.startTry.mockResolvedValue(started(INVITED))
+    await store.set(startTryAtom, INVITED)
+    expect(running(store)).toEqual(['i1'])
+  })
+
   it('makes an idea of what pug had found', async () => {
     const store = await loaded(EXPORTED)
-    listOnce(EXPORTED)
+    holdList()
     ideasRPC.startTry.mockResolvedValue(started(INVITED))
     await store.set(startTryAtom, INVITED)
     expect(ideasIn(store).map(({ id }) => id)).toEqual(['i1', 'i2'])
     expect(running(store)).toEqual(['i1'])
   })
 
-  // The page is from before, and the server would end it.
-  it('begins nothing where a colleague tries something else meanwhile', async () => {
+  // The list can come in behind an answer that it knows more of.
+  it.each<[string, Idea[], string[], string]>([
+    ['ended it', [withTries(INVITED, attempt({ ...NOW, endTime: at('2026-09-22') })), EXPORTED], [], '2026-09-22'],
+    [
+      'begun something else',
+      [
+        withTries(INVITED, attempt({ ...NOW, endTime: at('2026-09-22') })),
+        withTries(EXPORTED, attempt({ id: 'theirs', startTime: at('2026-09-22') })),
+      ],
+      ['i2'],
+      '2026-09-22',
+    ],
+  ])('keeps a later list, which knows that a colleague has %s since', async (_, since, runs, end) => {
     const store = await loaded(INVITED, EXPORTED)
-    haveIdeas(INVITED, withTries(EXPORTED, THEIRS))
-    await store.set(startTryAtom, INVITED)
-
-    expect(ideasRPC.startTry).not.toHaveBeenCalled()
-    expect(running(store)).toEqual(['i2'])
-    expect(pressed(store, INVITED)).toEqual({ is: 'late', beside: 'theirs' })
-    expect(trackFeature).not.toHaveBeenCalled()
-
-    // Who presses again knows of it.
-    ideasRPC.startTry.mockResolvedValue(started(INVITED))
-    await store.set(startTryAtom, INVITED, 'theirs')
-    expect(ideasRPC.startTry).toHaveBeenCalledOnce()
+    const answer = held()
+    ideasRPC.startTry.mockReturnValue(answer.call)
+    const starting = store.set(startTryAtom, INVITED)
+    haveIdeas(...since)
+    await store.set(loadIdeasAtom)
+    holdList()
+    await answer.land(started(INVITED))
+    await starting
+    expect(running(store)).toEqual(runs)
+    expect(ideasIn(store)[0].tries[0].endTime).toEqual(at(end))
   })
 
-  it('has nothing to begin where a colleague has begun the same', async () => {
-    const store = await loaded(INVITED)
-    haveIdeas(withTries(INVITED, THEIRS))
-    await store.set(startTryAtom, INVITED)
-    expect(ideasRPC.startTry).not.toHaveBeenCalled()
-    expect(running(store)).toEqual(['i1'])
-    expect(pressed(store, INVITED)).toBeUndefined()
-  })
+  // The page was from before, and the server has refused to end that one.
+  describe('where something else runs than the page shows', () => {
+    const refused = refusedBecause('IDEA_TRY_RUNNING', Code.Aborted)
+    // What the list says by then.
+    const refuse = (...ideas: Idea[]) =>
+      ideasRPC.startTry.mockImplementationOnce(async () => {
+        haveIdeas(...ideas)
+        throw refused
+      })
 
-  it('begins nothing where nobody knows what runs', async () => {
-    const store = await loaded(INVITED)
-    const down = new ConnectError('down', Code.Unavailable)
-    ideasRPC.list.mockRejectedValueOnce(down)
-    await store.set(startTryAtom, INVITED)
-    expect(ideasRPC.startTry).not.toHaveBeenCalled()
-    expect(pressed(store, INVITED)).toEqual({ is: 'failed', error: down, beside: undefined })
+    it('says so once the list has come, and knows of it from then on', async () => {
+      const store = await loaded(INVITED, EXPORTED)
+      refuse(INVITED, withTries(EXPORTED, THEIRS))
+      await store.set(startTryAtom, INVITED)
+      expect(ideasRPC.list).toHaveBeenCalledExactlyOnceWith({}, HEADERS)
+      expect(running(store)).toEqual(['i2'])
+      expect(pressed(store, INVITED)).toMatchObject({ is: 'late' })
+      expect(trackFeature).not.toHaveBeenCalled()
+
+      // It is over with that one.
+      haveIdeas(INVITED, withTries(EXPORTED, attempt({ ...THEIRS, endTime: at('2026-09-22') })))
+      await store.set(loadIdeasAtom)
+      expect(pressed(store, INVITED)).toBeUndefined()
+    })
+
+    it('has nothing to say where it is this very one by then', async () => {
+      const store = await loaded(INVITED, EXPORTED)
+      refuse(withTries(INVITED, THEIRS), EXPORTED)
+      await store.set(startTryAtom, INVITED)
+      expect(running(store)).toEqual(['i1'])
+      expect(pressed(store, INVITED)).toBeUndefined()
+    })
+
+    it('has failed where nobody can say what runs', async () => {
+      const store = await loaded(INVITED, EXPORTED)
+      ideasRPC.startTry.mockRejectedValue(refused)
+      ideasRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+      await store.set(startTryAtom, INVITED)
+      expect(pressed(store, INVITED)).toMatchObject({ is: 'failed', error: refused })
+    })
+
+    // The other project's ideas come back too, and one of them can run.
+    it('takes nothing for it from a project that was opened meanwhile', async () => {
+      const store = await loaded(INVITED)
+      const answer = held()
+      ideasRPC.startTry.mockReturnValue(answer.call)
+      const starting = store.set(startTryAtom, INVITED)
+      store.set(activeProjectAtom, globex)
+      haveIdeas(withTries(EXPORTED, THEIRS))
+      await store.set(loadIdeasAtom)
+      ideasRPC.list.mockClear()
+      await answer.fail(refused)
+      await starting
+      expect(ideasRPC.list).not.toHaveBeenCalled()
+      expect(store.get(pressesAtom).get('i1')).toMatchObject({ is: 'failed' })
+    })
   })
 
   describe('that fails', () => {
@@ -169,12 +212,33 @@ describe('beginning to try an idea', () => {
       const store = await loaded(INVITED, EXPORTED)
       ideasRPC.startTry.mockRejectedValue(slow)
       await store.set(startTryAtom, INVITED)
-      expect(pressed(store, INVITED)).toEqual({ is: 'failed', error: slow, beside: undefined })
+      expect(pressed(store, INVITED)).toMatchObject({ is: 'failed', error: slow })
       expect(trackFeature).not.toHaveBeenCalled()
 
-      haveIdeas(INVITED, withTries(EXPORTED, THEIRS))
-      await store.set(loadIdeasAtom)
-      expect(pressed(store, INVITED)).toBeUndefined()
+      // It doesn't come back either, once that has ended.
+      for (const theirs of [THEIRS, attempt({ ...THEIRS, endTime: at('2026-09-22') })]) {
+        haveIdeas(INVITED, withTries(EXPORTED, theirs))
+        await store.set(loadIdeasAtom)
+        expect(pressed(store, INVITED)).toBeUndefined()
+      }
+    })
+
+    it('says so until the next press, and not of one whose answer is still to come', async () => {
+      const forCall = idea({ ...WAITING, outcome: reaching(CALL.event ?? {}) })
+      const store = await loaded(INVITED, EXPORTED, forCall)
+      const answer = held()
+      ideasRPC.startTry.mockReturnValueOnce(answer.call).mockRejectedValue(slow)
+      const starting = store.set(startTryAtom, forCall)
+      await store.set(startTryAtom, INVITED)
+      await store.set(startTryAtom, EXPORTED)
+      expect([INVITED, EXPORTED, forCall].map(each => pressed(store, each)?.is)).toEqual([
+        undefined,
+        'failed',
+        'starting',
+      ])
+      await answer.land(started(forCall))
+      await starting
+      expect(pressed(store, EXPORTED)).toMatchObject({ is: 'failed' })
     })
 
     // The answer got lost on its way, and the list knows better.
@@ -217,19 +281,6 @@ describe('beginning to try an idea', () => {
     expect(ideasIn(store).map(({ id }) => id)).toEqual(['i2'])
     expect(ideasRPC.list).not.toHaveBeenCalled()
   })
-
-  // Somebody can go to another project while the list is on its way.
-  it('goes to the project in which it was pressed', async () => {
-    const store = await loaded(INVITED)
-    const list = held()
-    ideasRPC.list.mockReturnValueOnce(list.call)
-    ideasRPC.startTry.mockResolvedValue(started(INVITED))
-    const starting = store.set(startTryAtom, INVITED)
-    store.set(activeProjectAtom, globex)
-    await list.land(ideasAnswer([INVITED]))
-    await starting
-    expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'i1' }, HEADERS)
-  })
 })
 
 describe('ending a try', () => {
@@ -271,7 +322,21 @@ describe('ending a try', () => {
     ideasRPC.stopTry.mockResolvedValue(answer)
     expect(await store.set(stopTryAtom, TRIED, THEIRS)).toBe(false)
     expect(running(store)).toEqual(['i1'])
-    expect(pressed(store, INVITED)).toEqual({ is: 'late', beside: 'now' })
+    expect(pressed(store, INVITED)).toMatchObject({ is: 'late' })
+  })
+
+  it('keeps a later list, which knows that a colleague has begun it anew since', async () => {
+    const store = await loaded(TRIED)
+    const answer = held()
+    ideasRPC.stopTry.mockReturnValue(answer.call)
+    const stopping = store.set(stopTryAtom, TRIED, THEIRS)
+    haveIdeas(withTries(INVITED, NOW, ENDED))
+    await store.set(loadIdeasAtom)
+    holdList()
+    await answer.land(stopped(INVITED, ENDED))
+    await stopping
+    expect(ideasIn(store)[0].tries.map(({ id }) => id)).toEqual(['now', 'theirs'])
+    expect(running(store)).toEqual(['i1'])
   })
 
   it('still runs where that fails', async () => {
@@ -280,7 +345,7 @@ describe('ending a try', () => {
     ideasRPC.stopTry.mockRejectedValue(down)
     expect(await store.set(stopTryAtom, TRIED, THEIRS)).toBe(false)
     expect(running(store)).toEqual(['i1'])
-    expect(pressed(store, INVITED)).toEqual({ is: 'failed', error: down, beside: 'theirs' })
+    expect(pressed(store, INVITED)).toMatchObject({ is: 'failed', error: down })
     expect(trackFeature).not.toHaveBeenCalled()
   })
 

@@ -72,6 +72,8 @@ const WORKS = attempt({
 })
 const ended = (each: Try, day = '2026-09-21') => attempt({ ...each, endTime: at(day) })
 const started = (each: Idea) => create(StartTryResponseSchema, { idea: each })
+const ANOTHER_RUNS = refusedBecause('IDEA_TRY_RUNNING', Code.Aborted)
+const DOWN = new ConnectError('down', Code.Unavailable)
 const stopped = (each: Idea) => create(StopTryResponseSchema, { idea: each })
 
 // What there is, on a server that can note tries.
@@ -120,7 +122,10 @@ describe("I'm trying this", () => {
     const answer = held()
     ideasRPC.startTry.mockReturnValue(answer.call)
     const pressed = button("I'm trying this")
+    ideasRPC.list.mockClear()
     await press("I'm trying this")
+    expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'w' }, expect.anything())
+    expect(ideasRPC.list).not.toHaveBeenCalled()
     expect(note()).toBe('This can take up to a minute.')
     expect(pressed.getAttribute('aria-disabled')).toBe('true')
     expect(lines()[0]).toBe('Try this next: get more new visitors to do this')
@@ -207,7 +212,33 @@ describe("I'm trying this", () => {
     expect(ideasRPC.startTry.mock.calls.map(([{ id }]) => id)).toEqual(['w', 'i1'])
   })
 
+  // The list was asked for after the press, and came in before its answer. The next one fails.
+  it.each<[string, () => Idea[], string, string[] | undefined]>([
+    [
+      'begun something else',
+      () => [withTries(WISH, ended(NOW)), withTries(INVITED, attempt({ id: 'theirs', startTime: at('2026-09-21') }))],
+      'Try this instead',
+      ['Friend invited'],
+    ],
+    ['stopped it', () => [withTries(WISH, ended(NOW)), INVITED], "I'm trying this", undefined],
+  ])('leaves the page as it is where a colleague has %s since', async (_, since, action, now) => {
+    haveThese(WISH, INVITED)
+    const store = await mount()
+    const answer = held()
+    ideasRPC.startTry.mockReturnValue(answer.call)
+    await press("I'm trying this")
+    haveThese(...since())
+    await act(async () => store.set(loadIdeasAtom))
+    ideasRPC.list.mockRejectedValue(DOWN)
+    await answer.land(started(withTries(WISH, NOW)))
+    await settle()
+    expect(offered()).toBe(action)
+    expect(namesIn('Trying now')).toEqual(now)
+  })
+
   describe('that fails', () => {
+    const FAILED = "Couldn't start this. Try again in a while."
+
     it.each([
       [refusedBecause('QUERY_TOO_SLOW', Code.ResourceExhausted), "Couldn't start this. Try again in a while."],
       [refusedBecause('TOO_MANY_QUERIES', Code.ResourceExhausted), "Couldn't start this. Try again in a while."],
@@ -231,6 +262,38 @@ describe("I'm trying this", () => {
       expect(note()).toBeUndefined()
     })
 
+    it('says so no more once another one was pressed, also where that fails', async () => {
+      haveThese(WISH, INVITED)
+      await mount()
+      ideasRPC.startTry.mockRejectedValue(new ConnectError('?', Code.Internal))
+      await press("I'm trying this")
+      await settle()
+      expect(note()).toBe(FAILED)
+      await press('Friend invited')
+      await press("I'm trying this")
+      await settle()
+      expect(note()).toBe(FAILED)
+      await press('Save something to the wishlist')
+      expect(offered()).toBe("I'm trying this")
+      expect(note()).toBeUndefined()
+    })
+
+    // It would come back once nothing runs any more, days after the press.
+    it('says so no more once a colleague has begun something and ended it', async () => {
+      haveThese(WISH, INVITED)
+      const store = await mount()
+      ideasRPC.startTry.mockRejectedValue(new ConnectError('?', Code.Internal))
+      await press("I'm trying this")
+      await settle()
+      expect(note()).toBe(FAILED)
+      for (const theirs of [NOW, ended(NOW)]) {
+        haveThese(WISH, withTries(INVITED, theirs))
+        await act(async () => store.set(loadIdeasAtom))
+        expect(note()).toBeUndefined()
+      }
+      expect(offered()).toBe("I'm trying this")
+    })
+
     it('says above the page that it was deleted, and goes on to the next one', async () => {
       const said = vi.spyOn(toast, 'error').mockReturnValue('')
       haveThese(WISH, INVITED)
@@ -252,7 +315,7 @@ describe('Try this instead', () => {
   const open = async () => {
     haveThese(WISH, withTries(INVITED, RUNS))
     shown('w')
-    await mount()
+    return mount()
   }
 
   it('asks first, since it ends what is being tried', async () => {
@@ -264,7 +327,8 @@ describe('Try this instead', () => {
 
     begins(withTries(WISH, NOW), withTries(INVITED, ended(RUNS)))
     await press('Try this instead?')
-    expect(ideasRPC.startTry).toHaveBeenCalledOnce()
+    // By its name, or a colleague's would end that has begun since.
+    expect(ideasRPC.startTry).toHaveBeenCalledExactlyOnceWith({ id: 'w', replacedTryId: 'runs' }, expect.anything())
     expect(offered()).toBe('Stop trying this')
     // It had no answer yet, so it is as worth trying as before.
     expect(namesIn('Try next')).toEqual(['Friend invited'])
@@ -278,19 +342,55 @@ describe('Try this instead', () => {
     expect(offered()).toBe('Try this instead')
   })
 
-  // A tab from yesterday doesn't know of it.
+  // The question was about the other one.
+  it('asks anew once a colleague tries something else', async () => {
+    const store = await open()
+    await press('Try this instead')
+    haveThese(
+      WISH,
+      withTries(INVITED, ended(RUNS)),
+      withTries(idea({ ...INVITED, id: 'c', event: { kind: 'tour_finished' } }), NOW),
+    )
+    await act(async () => store.set(loadIdeasAtom))
+    expect(offered()).toBe('Try this instead')
+    await press('Try this instead')
+    expect(ideasRPC.startTry).not.toHaveBeenCalled()
+  })
+
+  // A tab from yesterday doesn't know of it, and the server begins nothing then.
   it('takes the place of the other button where somebody tries something else since', async () => {
     haveThese(WISH, INVITED)
     await mount()
-    haveThese(WISH, withTries(INVITED, attempt({ startTime: at('2026-09-12') })))
+    const list = held()
+    ideasRPC.startTry.mockImplementation(async () => {
+      ideasRPC.list.mockReturnValue(list.call)
+      throw ANOTHER_RUNS
+    })
     await press("I'm trying this")
-    await settle()
-    expect(ideasRPC.startTry).not.toHaveBeenCalled()
+    expect(button("I'm trying this").getAttribute('aria-disabled')).toBe('true')
+    const theirs = withTries(INVITED, attempt({ startTime: at('2026-09-12') }))
+    await list.land(ideasAnswer([WISH, theirs], { supportsTries: true }))
     expect(large().textContent).toBe('Save something to the wishlist')
     expect(offered()).toBe('Try this instead')
     expect(note()).toBe('Somebody has been trying “Friend invited” since Sep 12.')
     expect(notes()[0].querySelector('[translate="no"]')?.textContent).toBe('Friend invited')
     expect(namesIn('Trying now')).toEqual(['Friend invited'])
+  })
+
+  it.each([
+    ['the list fails', () => ideasRPC.list.mockRejectedValue(DOWN)],
+    ['that one has ended by then', () => haveThese(WISH, withTries(INVITED, ended(NOW)))],
+  ])('only says that it did not start where %s', async (_, set) => {
+    haveThese(WISH, INVITED)
+    await mount()
+    ideasRPC.startTry.mockImplementation(async () => {
+      set()
+      throw ANOTHER_RUNS
+    })
+    await press("I'm trying this")
+    await settle()
+    expect(note()).toBe("Couldn't start this. Try again in a while.")
+    expect(offered()).toBe("I'm trying this")
   })
 })
 
@@ -368,6 +468,46 @@ describe('Stop trying this', () => {
     expect(note()).toBe("Couldn't stop this. Try again.")
     // It asks again, or one more press would be enough.
     expect(offered()).toBe('Stop trying this')
+  })
+
+  // The question was about the one before it, and a second press would end this one.
+  it('asks anew once a colleague has begun it anew', async () => {
+    haveThese(withTries(WISH, RUNS))
+    const store = await mount()
+    await press('Stop trying this')
+    haveThese(withTries(WISH, NOW, ended(RUNS)))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(offered()).toBe('Stop trying this')
+    await press('Stop trying this')
+    expect(ideasRPC.stopTry).not.toHaveBeenCalled()
+  })
+
+  // It was about giving up on something without an answer.
+  it('asks no more once there is an answer', async () => {
+    haveThese(withTries(WISH, RUNS))
+    const store = await mount()
+    await press('Stop trying this')
+    expect(button('Stop trying this?').className).toContain('text-negative')
+    haveThese(withTries(WISH, WORKS))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(button('Done, show me the next one').className).not.toContain('text-negative')
+  })
+
+  // That list was asked for after the press, and came in before its answer. The next one fails.
+  it('leaves what a colleague has begun anew since', async () => {
+    haveThese(withTries(WISH, RUNS))
+    const store = await mount()
+    const answer = held()
+    ideasRPC.stopTry.mockReturnValue(answer.call)
+    await press('Stop trying this')
+    await press('Stop trying this?')
+    haveThese(withTries(WISH, NOW, ended(RUNS)))
+    await act(async () => store.set(loadIdeasAtom))
+    ideasRPC.list.mockRejectedValue(DOWN)
+    await answer.land(stopped(withTries(WISH, ended(RUNS))))
+    await settle()
+    expect(offered()).toBe('Stop trying this')
+    expect(lines()[0]).toBe("From today on, you're trying to get more people to do this")
   })
 
   // The question was about something else.
@@ -461,7 +601,10 @@ it.each([
   const anew = attempt({ id: 'anew', startTime: at('2026-09-12') })
   haveThese(WISH, INVITED)
   await mount()
-  haveThese(WISH, withTries(INVITED, anew))
+  ideasRPC.startTry.mockImplementation(async () => {
+    haveThese(WISH, withTries(INVITED, anew))
+    throw ANOTHER_RUNS
+  })
   await press(start)
   await settle()
   expect(note()).toContain(day)

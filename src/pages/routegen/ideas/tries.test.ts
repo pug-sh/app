@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type Try, TryResult } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent } from '@/test/goal-events'
 import { at, attempt, BACK, idea, reaching } from '@/test/ideas'
-import { countsOf, lastResult, runningFor, runningTry } from './tries'
+import { countsOf, lastResult, runningFor, runningTry, turnsFor, turnsOf } from './tries'
 
 describe('the try that counts', () => {
   const endTime = at('2026-09-10')
@@ -40,6 +40,23 @@ describe('what runs for the same', () => {
     expect(runs(BACK)).toMatchObject({ idea: { id: 'b' }, attempt: { id: 'try of b' } })
     expect(runs(CALL)).toMatchObject({ idea: { id: 'a' }, attempt: { id: 'try of a' } })
     expect(runs(reaching({ kind: 'paid' }))).toBeUndefined()
+  })
+})
+
+describe('how often one was begun or ended', () => {
+  const RUNS = attempt({ id: 'runs' })
+  const OVER = attempt({ id: 'over', endTime: at('2026-09-10') })
+  const CALL = reaching(buttonEvent('Book a call'))
+
+  it('goes up with each of both', () => {
+    const turns = [[], [RUNS], [OVER], [RUNS, OVER], [OVER, OVER]].map(tries => turnsOf(idea({ id: 'a', tries })))
+    expect(turns).toEqual([0, 1, 2, 3, 4])
+  })
+
+  it('is counted over everything for the same result', () => {
+    const ideas = [idea({ id: 'a', tries: [OVER] }), idea({ id: 'b', outcome: CALL, tries: [OVER] }), idea({ id: 'c' })]
+    expect(turnsFor(ideas[2], ideas)).toBe(2)
+    expect(turnsFor(ideas[2], [...ideas, idea({ id: 'd', tries: [RUNS] })])).toBe(3)
   })
 })
 

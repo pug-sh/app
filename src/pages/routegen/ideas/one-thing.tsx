@@ -20,6 +20,7 @@ import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
 import { outOf } from './shares'
 import { AimName, ThingName } from './thing-name'
+import { turnsFor } from './tries'
 import { pressesAtom, pressOf } from './tries.atoms'
 import { actionFor, TryButton, TryNote } from './try-button'
 import { Questions, TryCrowds, TryLead } from './trying'
@@ -246,7 +247,7 @@ export const OneThing = ({
   const action = canUpdate ? actionFor(thing, !!rival, canTry) : undefined
   const running = (thing.trying ?? rival?.trying)?.id
   const presses = useAtomValue(pressesAtom)
-  const press = pressOf(presses, idea.id, running)
+  const press = pressOf(presses, idea.id, turnsFor(idea, aim.ideas))
   const isHeld = aim.ideas.some(({ id }) => id !== idea.id && presses.get(id)?.is === 'starting')
 
   // What a test changes is written anew, since a page translator would keep the words from before it.
