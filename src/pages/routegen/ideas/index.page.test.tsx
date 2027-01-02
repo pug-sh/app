@@ -28,6 +28,7 @@ import {
   WAITING,
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { loadIdeasAtom } from './ideas.atoms'
 
@@ -74,60 +75,67 @@ it('has one thing to try, and beside it what else there is', async () => {
   expect(namesIn("Can't say yet")).toEqual(['Theme changed'])
 })
 
-// However long the lists are, and on a phone they come after everything else.
+// Below the lists nobody who has one would find it, on a phone least of all.
 describe('the way to an idea of your own', () => {
-  const way = () => screen.queryByRole<HTMLButtonElement>('button', { name: 'Test your own idea' })
+  const TEST_IT = 'Let Pug test it'
+  const FOR_RETURN = 'Have an idea what brings people back?'
   const QUESTION = 'What do you think brings people back?'
+  const buttons = () => screen.getAllByRole('button').map(({ textContent }) => textContent)
 
-  it('stands first on the page', async () => {
+  it('stands over everything that was found, and leads to the form', async () => {
     haveIdeas(INVITED, EXPORTED)
     await mount()
-    expect(screen.getAllByRole('button')[0]).toBe(way())
-    await press('Test your own idea')
+    expect(buttons().slice(0, 2)).toEqual(['People coming back', TEST_IT])
+    await press(TEST_IT)
     expect(large().textContent).toBe(QUESTION)
   })
 
-  it('is there from the start, and can be pressed once the page is', async () => {
-    const { call, land } = held()
-    ideasRPC.list.mockReturnValue(call)
+  it('is about what somebody wants more of', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
     await mount()
-    expect(screen.getByText('Loading')).toBeTruthy()
-    expect(way()?.disabled).toBe(true)
+    expect(screen.getByRole('button', { name: TEST_IT, description: FOR_RETURN })).toBeTruthy()
+    await press('Call us')
+    const question = screen.getByRole('button', { name: TEST_IT, description: /Call us/ }).previousElementSibling
+    expect(question?.textContent).toBe('Have an idea what leads to “Call us”?')
+    expect(question?.querySelector('[translate="no"]')?.textContent).toBe('Call us')
+    await press(TEST_IT)
+    expect(large().textContent).toBe('What do you think leads to “Call us”?')
+  })
 
-    await land(ideasAnswer([INVITED]))
-    expect(way()?.disabled).toBe(false)
+  it('is about another choice too on a page that a browser has translated', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    await mount()
+    translatePage(document.body)
+    await press('Call us')
+    expect(screen.getByText(/^Have an idea/).textContent).toBe('Have an idea what leads to “Call us”?')
   })
 
   it('makes way for the form, and has the focus again after it', async () => {
     haveIdeas(INVITED)
     await mount()
-    await press('Test your own idea')
-    expect(way()?.disabled).toBe(true)
-    expect(way()?.classList).toContain('invisible')
+    await press(TEST_IT)
+    expect(screen.queryByText(FOR_RETURN)).toBeNull()
+    // The one that sends the form.
+    expect(buttons().filter(name => name === TEST_IT)).toHaveLength(1)
 
     await press('Cancel')
-    expect(way()?.disabled).toBe(false)
-    expect(way()?.classList).not.toContain('invisible')
-    expect(document.activeElement).toBe(way())
+    expect(screen.getByText(FOR_RETURN)).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: TEST_IT }))
   })
 
-  it('makes way for it where the page begins with the form', async () => {
+  it('is not there where the page begins with the form', async () => {
     haveIdeas()
     await mount()
     expect(large().textContent).toBe(QUESTION)
-    expect(way()?.classList).toContain('invisible')
+    expect(screen.queryByText(FOR_RETURN)).toBeNull()
   })
 
   it('is not there for who may only look', async () => {
-    haveIdeas(INVITED)
+    haveIdeas(INVITED, EXPORTED)
     await mount(inAcme(OrgRole.VIEWER))
-    expect(way()).toBeNull()
-  })
-
-  it('is not there on a server without ideas', async () => {
-    ideasRPC.list.mockRejectedValue(new ConnectError('no', Code.Unimplemented))
-    await mount()
-    expect(way()).toBeNull()
+    expect(buttons()).toEqual(['People coming back', 'How does Pug know?', 'Report exported'])
   })
 })
 

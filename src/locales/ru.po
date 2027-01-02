@@ -4348,6 +4348,10 @@ msgstr "Изменить сохранённое событие"
 msgid "Changed plan"
 msgstr "Тариф изменён"
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Changed something so that more people do this? Pug compares before and after."
+msgstr "Что-то изменили, чтобы это делало больше людей? Pug сравнит, как было до и после."
+
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Changed the default granularity"
 msgstr "Детализация по умолчанию изменена"
@@ -7477,6 +7481,14 @@ msgstr "Прочитать что-нибудь через ИИ-ассистен�
 msgid "Have an AI assistant use a tool"
 msgstr "Использовать инструмент через ИИ-ассистента"
 
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Have an idea what brings people back?"
+msgstr "Есть идея, что возвращает людей?"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Have an idea what leads to “{name}”?"
+msgstr "Есть идея, что приводит к результату «{name}»?"
+
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
 msgstr "Не суметь оплатить счёт"
@@ -7625,10 +7637,6 @@ msgstr "Как Pug выглядит у вас"
 #: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "How your site loads Pug"
 msgstr "Как Pug загружается на сайте"
-
-#: src/pages/routegen/ideas/try-button.tsx
-msgid "I'm trying this"
-msgstr "Попробую это"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Icon"
@@ -8427,6 +8435,7 @@ msgid "Let people view this dashboard without an account."
 msgstr "Позвольте другим смотреть этот дашборд без аккаунта."
 
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 msgid "Let Pug test it"
 msgstr "Проверить в Pug"
 
@@ -8685,8 +8694,8 @@ msgid "Look at the cart"
 msgstr "Посмотреть корзину"
 
 #: src/pages/routegen/ideas/few-people.tsx
-msgid "Look at the first day of people who came back"
-msgstr "Посмотрите на первый день тех, кто вернулся"
+msgid "Look at the first visit of people who came back"
+msgstr "Посмотрите на первый визит тех, кто вернулся"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
@@ -12479,6 +12488,10 @@ msgstr "Показать цель"
 msgid "See how many times people do an event"
 msgstr "Сколько раз событие происходит у каждого человека"
 
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "See if it works"
+msgstr "Узнать, работает ли это"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "Показать заметки"
@@ -14010,10 +14023,6 @@ msgstr "Проверить"
 #: src/pages/routegen/ideas/test-item.tsx
 msgid "Test this"
 msgstr "Проверить идею"
-
-#: src/pages/routegen/ideas/index.page.tsx
-msgid "Test your own idea"
-msgstr "Проверить свою идею"
 
 #: src/pages/routegen/ideas/details.tsx
 msgid "Tested just now."

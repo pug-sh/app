@@ -58,7 +58,7 @@ const CAME_BACK = { kind: { case: 'secondWeekReturn', value: {} } }
 const CALLED = { kind: { case: 'sameDayEvent', value: { event: CALL.event } } }
 
 const TOO_EARLY = 'Too early to say what brings people back. Until then:'
-const FIRST_DAY = 'Look at the first day of people who came back'
+const FIRST_VISIT = 'Look at the first visit of people who came back'
 const QUESTION = 'What do you think brings people back?'
 
 const press = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })))
@@ -89,7 +89,7 @@ describe('a few people who got there', () => {
     haveJourneys(MIRA, JONAS)
     await mount()
 
-    expect(lines()).toEqual([TOO_EARLY, FIRST_DAY])
+    expect(lines()).toEqual([TOO_EARLY, FIRST_VISIT])
     expect(names()).toEqual(['Mira Lund', 'Jonas Beck'])
     expect(rows()[0].textContent).toContain('Look at a product, 6 times')
     expect(ideasRPC.listJourneys).toHaveBeenCalledExactlyOnceWith({ outcome: CAME_BACK, pageToken: '' }, HEADERS)
@@ -122,16 +122,16 @@ describe('a few people who got there', () => {
     haveJourneys(MIRA)
     await mount()
 
-    expect(lines()).toEqual(['No ideas about this yet. To find one:', FIRST_DAY])
+    expect(lines()).toEqual(['No ideas about this yet. To find one:', FIRST_VISIT])
     expect(names()).toEqual(['Mira Lund'])
-    expect(screen.getByRole('button', { name: 'Test your own idea' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Let Pug test it' })).toBeTruthy()
   })
 
   it('stand there for a new idea where nothing stands out', async () => {
     haveIdeas(EXPORTED, WAITING)
     haveJourneys(MIRA)
     await mount()
-    expect(lines()).toEqual(['Nothing stands out yet. For a new idea:', FIRST_DAY])
+    expect(lines()).toEqual(['Nothing stands out yet. For a new idea:', FIRST_VISIT])
   })
 
   it('stand there for a new idea where nothing stands out but what was tried', async () => {
@@ -139,7 +139,7 @@ describe('a few people who got there', () => {
     haveIdeas(idea({ ...INVITED, tries }))
     haveJourneys(MIRA)
     await mount()
-    expect(lines()).toEqual(['Nothing else stands out yet. For a new idea:', FIRST_DAY])
+    expect(lines()).toEqual(['Nothing else stands out yet. For a new idea:', FIRST_VISIT])
   })
 
   it('have the names that the project has for things', async () => {
@@ -185,7 +185,7 @@ describe('a few people who got there', () => {
     haveJourneys(MIRA)
     await mount(inAcme(OrgRole.VIEWER))
     expect(names()).toEqual(['Mira Lund'])
-    expect(screen.queryByRole('button', { name: 'Test your own idea' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Let Pug test it' })).toBeNull()
   })
 })
 
@@ -229,7 +229,7 @@ describe('the page without them', () => {
     haveJourneys(MIRA)
     await mount()
     expect(screen.queryByText('Mira Lund')).toBeNull()
-    expect(screen.queryByText(FIRST_DAY)).toBeNull()
+    expect(screen.queryByText(FIRST_VISIT)).toBeNull()
   })
 })
 
@@ -244,7 +244,7 @@ describe('before they are there', () => {
     expect(screen.queryByText(QUESTION)).toBeNull()
 
     await answer.land(journeysAnswer([MIRA]))
-    expect(lines()[1]).toBe(FIRST_DAY)
+    expect(lines()[1]).toBe(FIRST_VISIT)
     expect(names()).toEqual(['Mira Lund'])
     expect(screen.queryByText('Loading')).toBeNull()
   })
@@ -297,7 +297,7 @@ describe('before they are there', () => {
     refuse(Code.Unavailable)
     haveIdeas(WAITING)
     await mount()
-    expect(lines()).toEqual([TOO_EARLY, FIRST_DAY])
+    expect(lines()).toEqual([TOO_EARLY, FIRST_VISIT])
     expect(screen.getByText("Couldn't load these people")).toBeTruthy()
 
     haveJourneys(MIRA)
@@ -603,12 +603,12 @@ describe('an idea of your own', () => {
     haveIdeas()
     haveJourneys(MIRA)
     await mount()
-    await press('Test your own idea')
+    await press('Let Pug test it')
     expect(large().textContent).toBe(QUESTION)
 
     await press('Cancel')
     expect(names()).toEqual(['Mira Lund'])
-    expect(document.activeElement?.textContent).toBe('Test your own idea')
+    expect(document.activeElement?.textContent).toBe('Let Pug test it')
     expect(ideasRPC.listJourneys).toHaveBeenCalledOnce()
   })
 

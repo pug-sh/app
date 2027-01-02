@@ -299,34 +299,41 @@ export const OneThing = ({
           goal={goal}
         />
       )}
-      <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2.5 print:hidden">
-        {action && (
-          <TryButton
-            thing={thing}
-            action={action}
-            running={running}
-            press={press}
-            isHeld={isHeld}
-            // Or another one would stand large by the answer, without what it says of this press.
-            onPress={() => showInAddress(idea.id, isOpen)}
-            onFinished={goOn}
-            onGone={focusLarge}
-          />
+      <div className="mt-7 space-y-3 print:hidden">
+        {action && !thing.trying && (
+          <p className="text-sm text-muted-foreground text-pretty">
+            <Trans>Changed something so that more people do this? Pug compares before and after.</Trans>
+          </p>
         )}
-        {canTest && (
-          <Button
-            variant="outline"
-            size="sm"
-            // The button goes while the test runs, and would take the focus with it.
-            onClick={() => goToLarge(() => void testIdea(idea))}
-          >
-            {testLabel}
-          </Button>
-        )}
-        <button type="button" aria-expanded={isOpen} onClick={onToggle} className={TEXT_BUTTON}>
-          {howLabel}
-        </button>
-        {(action || press) && <TryNote press={press} thing={thing} rival={rival} />}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          {action && (
+            <TryButton
+              thing={thing}
+              action={action}
+              running={running}
+              press={press}
+              isHeld={isHeld}
+              // Or another one would stand large by the answer, without what it says of this press.
+              onPress={() => showInAddress(idea.id, isOpen)}
+              onFinished={goOn}
+              onGone={focusLarge}
+            />
+          )}
+          {canTest && (
+            <Button
+              variant="outline"
+              size="sm"
+              // The button goes while the test runs, and would take the focus with it.
+              onClick={() => goToLarge(() => void testIdea(idea))}
+            >
+              {testLabel}
+            </Button>
+          )}
+          <button type="button" aria-expanded={isOpen} onClick={onToggle} className={TEXT_BUTTON}>
+            {howLabel}
+          </button>
+          {(action || press) && <TryNote press={press} thing={thing} rival={rival} />}
+        </div>
       </div>
       {isOpen && whole.isLoading && <DetailsPlaceholder />}
       {isOpen && !whole.isLoading && (

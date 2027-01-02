@@ -146,7 +146,7 @@ describe('while something is being tried', () => {
   it('has that first beside the form too', async () => {
     haveIdeas(...FOUR, TRIED)
     await mount()
-    await press('Test your own idea')
+    await press('Let Pug test it')
     expect(titles()).toEqual(['Trying now', 'Try next'])
   })
 })
@@ -445,16 +445,6 @@ it('is closed again for another choice', async () => {
   await press('Call us')
   await press('People coming back')
   await waitFor(() => expect(button('1 more')).toBeTruthy())
-})
-
-it('offers none to who may only look', async () => {
-  haveIdeas(worth('a_done', 9), worth('b_done', 8))
-  await mount(inAcme(OrgRole.VIEWER))
-  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
-    'People coming back',
-    'How does Pug know?',
-    'B done',
-  ])
 })
 
 describe('on a page that a browser has translated', () => {

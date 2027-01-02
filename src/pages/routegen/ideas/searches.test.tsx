@@ -212,7 +212,7 @@ describe('when pug can say more', () => {
     await press('Tour taken')
     expect(large().textContent).toBe('Tour taken')
     expect(told()[0]).toBe('By Nov 3')
-    await press('Test your own idea')
+    await press('Let Pug test it')
     expect(large().textContent).toBe(QUESTION)
     expect(told()[0]).toBe('By Nov 3')
   })

@@ -121,7 +121,7 @@ export const PersonRow = ({
         <p className="flex flex-wrap items-baseline gap-x-2">
           <ProjectLink
             ref={link}
-            // That first visit, step by step. A server that sends the page views knows no visits.
+            // That visit, step by step. A server that sends the page views knows no visits.
             href={sessionId ? `${person}/sessions/${encodeURIComponent(sessionId)}/journey` : person}
             className="min-w-0 text-base wrap-anywhere after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
           >

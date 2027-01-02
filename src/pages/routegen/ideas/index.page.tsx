@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Lightbulb, Plus } from 'lucide-react'
+import { Lightbulb } from 'lucide-react'
 import { type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
@@ -39,7 +39,7 @@ import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
 import { sendsScreens, useRecognized } from './recognized'
 import { loadSearchesAtom, searchesAtom } from './searches.atoms'
-import { EventName } from './thing-name'
+import { AimName, EventName } from './thing-name'
 import { useIsHere } from './use-is-here'
 import { areMostlyCookieless, isReturn, isTooEarly, obstacleHere } from './verdicts'
 import { WhenMore } from './when-more'
@@ -50,62 +50,48 @@ const BLOCK = 'max-w-full bg-muted-foreground/15'
 // the form would come in the place that is held for them.
 const WAIT_MS = 1000
 
-// The page's title, and the way to an idea of one's own in the same place as what other pages add. Below the lists it
-// would be easy to miss, on a phone most of all.
-const Frame = ({
-  canWrite,
-  onWrite,
-  isWriting = false,
-  writeButton,
-  className,
-  children,
-}: {
-  canWrite: boolean
-  // Left out while the page isn't ready for one.
-  onWrite?: () => void
-  isWriting?: boolean
-  writeButton?: Ref<HTMLButtonElement>
-  className?: string
-  children: ReactNode
-}) => (
-  <Page
-    title={i18n._(SECTION_LABELS.ideas)}
-    description={sectionDescription('ideas')}
-    className={className}
-    actions={
-      canWrite && (
-        <Button
-          ref={writeButton}
-          variant="outline"
-          size="sm"
-          disabled={!onWrite}
-          onClick={onWrite}
-          // Its room stays, or what is below would move on a phone, where the description wraps beside it. And only its
-          // colours fade: while a button fades in, it can't take the focus back.
-          className={cn('transition-colors print:hidden', isWriting && 'invisible')}
-        >
-          <Plus aria-hidden />
-          <Trans>Test your own idea</Trans>
-        </Button>
-      )
-    }
-  >
-    {children}
-  </Page>
-)
-
-// The choices, and a name in large between its two lines.
-const Loading = () => (
+// The choices, the way to an idea of one's own for who may write one, and a name in large between its two lines.
+const Loading = ({ canWrite }: { canWrite: boolean }) => (
   <div>
     <span className="sr-only">
       <Trans>Loading</Trans>
     </span>
-    <Skeleton className={`mt-2 mb-11 h-3 w-80 ${BLOCK}`} />
-    <Skeleton className={`h-3 w-64 ${BLOCK}`} />
+    <Skeleton className={`mt-2 h-3 w-80 ${BLOCK}`} />
+    {canWrite && <Skeleton className={`mt-7 h-3 w-72 ${BLOCK}`} />}
+    <Skeleton className={`mt-11 h-3 w-64 ${BLOCK}`} />
     <Skeleton className={`mt-4 h-7 w-96 ${BLOCK}`} />
     <Skeleton className={`mt-5 h-3 w-40 ${BLOCK}`} />
   </div>
 )
+
+// The way to an idea of one's own. It stands over everything and not below the lists, where nobody who has one finds it.
+const OwnIdea = ({
+  aim: { key, event, goal },
+  button,
+  onWrite,
+}: {
+  aim: Aim<Goal>
+  button: Ref<HTMLButtonElement>
+  onWrite: () => void
+}) => {
+  const questionId = useId()
+  const name = event && <AimName event={event} goal={goal} />
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+      {/* Keyed, since a page translator would keep the question of the choice before. */}
+      <span key={key} id={questionId} className="text-sm text-muted-foreground wrap-anywhere">
+        {name ? (
+          <Trans>Have an idea what leads to “{name}”?</Trans>
+        ) : (
+          <Trans>Have an idea what brings people back?</Trans>
+        )}
+      </span>
+      <Button ref={button} size="sm" aria-describedby={questionId} onClick={onWrite}>
+        <Trans>Let Pug test it</Trans>
+      </Button>
+    </div>
+  )
+}
 
 const NoIdeas = () => (
   <div className="flex flex-col items-center py-4 text-center text-sm text-muted-foreground">
@@ -146,7 +132,6 @@ const Ideas = ({
   nightly,
   searching,
   now,
-  above,
 }: {
   // What somebody can want more of, and which of it the page opens with.
   known: Aim<Goal>[]
@@ -166,8 +151,6 @@ const Ideas = ({
   // Whether pug looks for some by itself.
   searching: boolean
   now: Date
-  // What the page has to say first, such as that something couldn't be loaded.
-  above: ReactNode
 }) => {
   const goals = read ?? []
   const questionId = useId()
@@ -199,21 +182,16 @@ const Ideas = ({
   const isItself = (aim: Aim<Goal>) => !!aim.event && sameEvent(aim.event, given) && writtenIn(aim).length === 0
   if (canWrite && !picked && known.every(isItself)) {
     return (
-      <Frame canWrite={canWrite} isWriting>
-        <div className="max-w-4xl">
-          {above}
-          <AskForGoal
-            goals={goals}
-            except={given}
-            heading={heading}
-            onAdded={event => {
-              if (!isHere()) return
-              setPrefs({ aim: digestOf(aimOf(event, goals).key) })
-              goToLarge(() => setPicked({ event }))
-            }}
-          />
-        </div>
-      </Frame>
+      <AskForGoal
+        goals={goals}
+        except={given}
+        heading={heading}
+        onAdded={event => {
+          if (!isHere()) return
+          setPrefs({ aim: digestOf(aimOf(event, goals).key) })
+          goToLarge(() => setPicked({ event }))
+        }}
+      />
     )
   }
 
@@ -350,15 +328,9 @@ const Ideas = ({
   }
 
   return (
-    <Frame
-      canWrite={canWrite}
-      onWrite={isWriting ? undefined : () => setStarted({})}
-      isWriting={isWriting}
-      writeButton={writeButton}
-    >
-      <div className="max-w-4xl">
-        {above}
-        <div className="mb-9 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <>
+      <div className="mb-9 space-y-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span id={questionId} className="text-sm text-muted-foreground">
             <Trans>What do you want more of?</Trans>
           </span>
@@ -388,22 +360,23 @@ const Ideas = ({
             })}
           </div>
         </div>
-        {/* By the page's own room and not the window's, of which the sidebar takes a third on a tablet. */}
-        <div className="@container">
-          <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 @max-[43rem]:grid-cols-1">
-            <div className="@container min-w-0">{place}</div>
-            <PileLists
-              key={aim.key}
-              piles={piles}
-              aim={aim}
-              large={isWriting ? undefined : large}
-              first={saysWhen && <WhenMore aim={aim} nightly={nightly} searching={searching} now={now} />}
-              onShow={show}
-            />
-          </div>
+        {canWrite && !isWriting && <OwnIdea aim={aim} button={writeButton} onWrite={begin} />}
+      </div>
+      {/* By the page's own room and not the window's, of which the sidebar takes a third on a tablet. */}
+      <div className="@container">
+        <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 @max-[43rem]:grid-cols-1">
+          <div className="@container min-w-0">{place}</div>
+          <PileLists
+            key={aim.key}
+            piles={piles}
+            aim={aim}
+            large={isWriting ? undefined : large}
+            first={saysWhen && <WhenMore aim={aim} nightly={nightly} searching={searching} now={now} />}
+            onShow={show}
+          />
         </div>
       </div>
-    </Frame>
+    </>
   )
 }
 
@@ -504,46 +477,38 @@ const ProjectIdeas = () => {
   else if (lacksGoals) failure = t`Couldn't load the goals`
   else if (tried?.failed && !isMissing) failure = t`Couldn't load what Pug found`
 
-  const above = (
-    <>
+  return (
+    <Page
+      title={i18n._(SECTION_LABELS.ideas)}
+      description={sectionDescription('ideas')}
+      className={centerEmpty ? 'grid grid-rows-[minmax(min-content,1fr)_auto_1fr]' : undefined}
+    >
       {isMissing && (
         <p className="text-sm text-muted-foreground">
           <Trans>This Pug server doesn't have ideas yet.</Trans>
         </p>
       )}
-      {failure && <LoadError message={failure} retry={retry} disabled={retrying} className="mb-6" />}
-    </>
-  )
-
-  if (shown && !isEmpty) {
-    return (
-      <Ideas
-        known={shown}
-        opening={opening}
-        recognizes={recognizes}
-        peopleOf={peopleOf}
-        goals={goals ?? undefined}
-        given={given}
-        canWrite={canWrite}
-        canTry={nightly && !!found?.canTry}
-        nightly={nightly}
-        searching={searching}
-        now={now}
-        above={above}
-      />
-    )
-  }
-  return (
-    <Frame
-      canWrite={canWrite && !isMissing}
-      className={centerEmpty ? 'grid grid-rows-[minmax(min-content,1fr)_auto_1fr]' : undefined}
-    >
       <div className={centerEmpty ? undefined : 'max-w-4xl'}>
-        {above}
-        {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading />}
+        {failure && <LoadError message={failure} retry={retry} disabled={retrying} className="mb-6" />}
+        {!isMissing && !isReady && !found?.failed && !lacksGoals && <Loading canWrite={canWrite} />}
         {isEmpty && !tried?.failed && <NoIdeas />}
+        {shown && !isEmpty && (
+          <Ideas
+            known={shown}
+            opening={opening}
+            recognizes={recognizes}
+            peopleOf={peopleOf}
+            goals={goals ?? undefined}
+            given={given}
+            canWrite={canWrite}
+            canTry={nightly && !!found?.canTry}
+            nightly={nightly}
+            searching={searching}
+            now={now}
+          />
+        )}
       </div>
-    </Frame>
+    </Page>
   )
 }
 

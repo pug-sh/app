@@ -31,7 +31,7 @@ const asksFirst = (action: Action) => action === 'stop' || action === 'instead'
 const labelFor = (action: Action, isAsking: boolean) => {
   switch (action) {
     case 'start':
-      return t`I'm trying this`
+      return t`See if it works`
     case 'again':
       return t`Try this again`
     case 'instead':
@@ -106,7 +106,7 @@ export const TryButton = ({
   return (
     <Button
       ref={button}
-      variant={action === 'start' ? 'default' : 'outline'}
+      variant="outline"
       size="sm"
       disabled={isBusy(press) || isHeld}
       focusableWhenDisabled={isBusy(press)}
