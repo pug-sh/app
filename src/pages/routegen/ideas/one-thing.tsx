@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDate } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, sentenceGap } from '@/lib/intl'
+import { showInAddress } from './address'
 import type { Aim } from './aims'
 import { GetThere } from './crowds'
 import { Details, DetailsPlaceholder } from './details'
@@ -19,6 +20,8 @@ import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
 import { outOf } from './shares'
 import { AimName, ThingName } from './thing-name'
+import { pressesAtom, pressOf } from './tries.atoms'
+import { actionFor, TryButton, TryNote } from './try-button'
 import { Questions, TryCrowds, TryLead } from './trying'
 import { useWhole } from './use-whole'
 import { doNow, obstacleHere, obstacleNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
@@ -191,11 +194,14 @@ export const OneThing = ({
   isOpen,
   onToggle,
   isToldBeside,
+  rival,
+  canTry,
   nightly,
   now,
   heading,
   goToLarge,
-  onDeleted,
+  focusLarge,
+  goOn,
 }: {
   thing: Thing<Goal>
   aim: Aim<Goal>
@@ -208,12 +214,18 @@ export const OneThing = ({
   onToggle: () => void
   // Whether it says beside this why it is too early, and until when.
   isToldBeside: boolean
+  // What is being tried for the same, where that is something else.
+  rival?: Thing<Goal>
+  // Whether somebody can begin to try something here.
+  canTry: boolean
   nightly: boolean
   now: Date
   heading: Ref<HTMLHeadingElement>
   // Changes something, and puts the focus on the heading.
   goToLarge: (change: () => void) => void
-  onDeleted: () => void
+  focusLarge: () => void
+  // Shows what else there is for the same.
+  goOn: () => void
 }) => {
   const { idea, isFound, pile } = thing
   const { test } = idea
@@ -227,9 +239,15 @@ export const OneThing = ({
   const obstacle = obstacleNow(idea, here, now)
   const day = isToldBeside && here?.is === 'new' ? fmtDate(here.answers) : undefined
   const isUntested = !test || obstacle === 'early'
+  const canUpdate = can('update', 'idea')
   // A test wouldn't move on what somebody tries.
-  const canTest = isUntested && !attempt && !isFound && run !== 'running' && can('update', 'idea')
+  const canTest = isUntested && !attempt && !isFound && run !== 'running' && canUpdate
   const hasAnswer = !!attempt || (!isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE)
+  const action = canUpdate ? actionFor(thing, !!rival, canTry) : undefined
+  const running = (thing.trying ?? rival?.trying)?.id
+  const presses = useAtomValue(pressesAtom)
+  const press = pressOf(presses, idea.id, running)
+  const isHeld = aim.ideas.some(({ id }) => id !== idea.id && presses.get(id)?.is === 'starting')
 
   // What a test changes is written anew, since a page translator would keep the words from before it.
   const tested = String(test?.testTime?.seconds)
@@ -280,7 +298,20 @@ export const OneThing = ({
           goal={goal}
         />
       )}
-      <div className="mt-7 flex flex-wrap items-center gap-4 print:hidden">
+      <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2.5 print:hidden">
+        {action && (
+          <TryButton
+            thing={thing}
+            action={action}
+            running={running}
+            press={press}
+            isHeld={isHeld}
+            // Or another one would stand large by the answer, without what it says of this press.
+            onPress={() => showInAddress(idea.id, isOpen)}
+            onFinished={goOn}
+            onGone={focusLarge}
+          />
+        )}
         {canTest && (
           <Button
             variant="outline"
@@ -294,6 +325,7 @@ export const OneThing = ({
         <button type="button" aria-expanded={isOpen} onClick={onToggle} className={TEXT_BUTTON}>
           {howLabel}
         </button>
+        {(action || press) && <TryNote press={press} thing={thing} rival={rival} />}
       </div>
       {isOpen && whole.isLoading && <DetailsPlaceholder />}
       {isOpen && !whole.isLoading && (
@@ -314,7 +346,7 @@ export const OneThing = ({
           isUntested={isUntested}
           nightly={nightly}
           now={now}
-          onDeleted={onDeleted}
+          onDeleted={goOn}
         />
       )}
     </>

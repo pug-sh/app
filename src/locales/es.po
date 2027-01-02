@@ -5268,6 +5268,14 @@ msgstr "No se pudo definir el objetivo"
 msgid "Couldn't sign you in"
 msgstr "No se pudo iniciar sesión"
 
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Couldn't start this. Try again in a while."
+msgstr "No se pudo empezar. Inténtalo de nuevo más tarde."
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Couldn't stop this. Try again."
+msgstr "No se pudo detener. Inténtalo de nuevo."
+
 #: src/pages/routegen/insights/usual-range.ts
 msgid "Couldn't work out the usual range"
 msgstr "No se pudo calcular el rango habitual"
@@ -5964,6 +5972,10 @@ msgstr "Listo"
 msgctxt "a password reset"
 msgid "Done"
 msgstr "Completado"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Done, show me the next one"
+msgstr "Listo, ver la siguiente idea"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dotted end is incomplete"
@@ -7617,6 +7629,10 @@ msgstr "Cómo ves Pug"
 #: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "How your site loads Pug"
 msgstr "Cómo se carga Pug en tu sitio"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "I'm trying this"
+msgstr "Voy a probar esto"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Icon"
@@ -13282,6 +13298,14 @@ msgstr "Faltan algunos datos de tiempos de conversión."
 msgid "Some of your organizations didn't answer in time."
 msgstr "Algunas de tus organizaciones no respondieron a tiempo."
 
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Somebody began this anew on {day}, so it's still running."
+msgstr "Alguien lo empezó de nuevo el {day}, así que sigue en marcha."
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Somebody has been trying “{name}” since {day}."
+msgstr "Alguien está probando “{name}” desde el {day}."
+
 #: src/lib/standard-events.ts
 msgid "Someone began a survey."
 msgstr "Alguien empezó una encuesta."
@@ -13738,6 +13762,14 @@ msgstr "En curso"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Still running?"
 msgstr "¿Sigue en curso?"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Stop trying this"
+msgstr "Dejar de probar esto"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Stop trying this?"
+msgstr "¿Dejar de probar esto?"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Stop typing a message"
@@ -14533,6 +14565,7 @@ msgid "This board's filters take this tile over a query limit. {sentSentence}."
 msgstr "Los filtros de este panel hacen que este bloque supere un límite de consulta. {sentSentence}."
 
 #: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/try-button.tsx
 msgid "This can take up to a minute."
 msgstr "Esto puede tardar hasta un minuto."
 
@@ -15487,6 +15520,18 @@ msgstr "Prueba a recargarla."
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Try reloading this dashboard."
 msgstr "Intenta recargar este panel."
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Try this again"
+msgstr "Probar esto otra vez"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Try this instead"
+msgstr "Probar esto en su lugar"
+
+#: src/pages/routegen/ideas/try-button.tsx
+msgid "Try this instead?"
+msgstr "¿Probar esto en su lugar?"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Try this next: get more new visitors to do this"

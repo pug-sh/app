@@ -19,6 +19,8 @@ interface ProjectIdeas {
   // When the server's job that tests ideas, each project's in its own night, began its last run that worked, or null when
   // none has. It says whether ideas are tested at night at all, and not when one of them was: that is in its own test.
   nightlyTest: Date | null
+  // Whether the server can note that somebody tries one. An older one can't.
+  canTry: boolean
   // Whether the server knows ideas. One of another origin that doesn't fails the CORS preflight, and reads as failed.
   available: boolean
   // Whether the last request for them failed. The ones from before it stay.
@@ -35,31 +37,38 @@ export const ideasAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
-export const loadIdeasAtom = atom(null, async (get, set) => {
+/** Reads the list, and hands on what came of that by itself: another one can have been asked for since. */
+export const loadIdeasAtom = atom(null, async (get, set): Promise<{ ideas?: Idea[]; error?: unknown }> => {
   const projectId = get(activeProjectAtom)?.id
-  if (!projectId) return
+  if (!projectId) return {}
 
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
   try {
-    const { ideas, nightlyTestTime } = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
-    if (get(generationAtom) !== generation) return
-    set(resultAtom, { projectId, ideas, nightlyTest: tsToDate(nightlyTestTime), available: true, failed: false })
+    const answer = await get(ideasRPCAtom).list({}, { headers: get(projectHeaderAtom) })
+    const { ideas, supportsTries: canTry } = answer
+    if (get(generationAtom) === generation) {
+      const nightlyTest = tsToDate(answer.nightlyTestTime)
+      set(resultAtom, { projectId, ideas, nightlyTest, canTry, available: true, failed: false })
+    }
+    return { ideas }
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the ideas failed', err)
-    if (get(generationAtom) !== generation) return
-    const { ideas = null, nightlyTest = null } = leftOf(get(resultAtom), projectId, err) ?? {}
-    set(resultAtom, { projectId, ideas, nightlyTest, available, failed: available })
+    if (get(generationAtom) === generation) {
+      const { ideas = null, nightlyTest = null, canTry = false } = leftOf(get(resultAtom), projectId, err) ?? {}
+      set(resultAtom, { projectId, ideas, nightlyTest, canTry, available, failed: available })
+    }
+    return { error: err }
   }
 })
 
-// The project a request goes to. Another can be open by the time that it answers, or that the next one goes out.
-const projectAtom = atom(get => ({ id: get(activeProjectAtom)?.id, headers: get(projectHeaderAtom) }))
-type InProject = ExtractAtomValue<typeof projectAtom>
+/** The project a request goes to. Another can be open by the time that it answers, or that the next one goes out. */
+export const projectAtom = atom(get => ({ id: get(activeProjectAtom)?.id, headers: get(projectHeaderAtom) }))
+export type InProject = ExtractAtomValue<typeof projectAtom>
 
-// Takes in what a request changed, and reads the list again behind it, which can be waited for.
-const changeIdeasAtom = atom(
+/** Takes in what a request changed, and reads the list again behind it, which can be waited for. */
+export const changeIdeasAtom = atom(
   null,
   (get, set, project: InProject, change: (ideas: Idea[]) => Idea[] = ideas => ideas) => {
     if (get(activeProjectAtom)?.id !== project.id) return
@@ -70,11 +79,12 @@ const changeIdeasAtom = atom(
   },
 )
 
-// Takes over the one field that an answer is about. It holds the whole idea as it was stored when that was asked for,
-// and the answer to something else can have come in since. Only in its place, since the idea can have been deleted
-// meanwhile.
-const takeOver =
-  <Field extends 'displayName' | 'test'>(field: Field, answer?: Idea) =>
+/**
+ * Takes over the one field that an answer is about. It holds the whole idea as it was stored when that was asked for, and
+ * the answer to something else can have come in since. Only in its place, since the idea can have been deleted meanwhile.
+ */
+export const takeOver =
+  <Field extends 'displayName' | 'test' | 'tries'>(field: Field, answer?: Idea) =>
   (ideas: Idea[]) =>
     ideas.map(each => {
       if (each.id !== answer?.id) return each

@@ -127,7 +127,19 @@ describe('the list', () => {
     const store = await loaded(INVITED)
     ideasRPC.list.mockRejectedValue(new ConnectError('no', code))
     await store.set(loadIdeasAtom)
-    expect(store.get(ideasAtom)).toEqual({ projectId: 'p1', ideas: null, nightlyTest: null, ...rest })
+    expect(store.get(ideasAtom)).toEqual({ projectId: 'p1', ideas: null, nightlyTest: null, canTry: false, ...rest })
+  })
+
+  // An app is newer than its server for a while, and a button that is refused helps nobody.
+  it('says whether the server can try one, also when asking again fails', async () => {
+    const store = await loaded(INVITED)
+    expect(store.get(ideasAtom)?.canTry).toBe(false)
+    ideasRPC.list.mockResolvedValueOnce(ideasAnswer([INVITED], { supportsTries: true }))
+    await store.set(loadIdeasAtom)
+    expect(store.get(ideasAtom)?.canTry).toBe(true)
+    ideasRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await store.set(loadIdeasAtom)
+    expect(store.get(ideasAtom)?.canTry).toBe(true)
   })
 
   it('tells a server without ideas from one that failed', async () => {

@@ -97,6 +97,7 @@ const Ideas = ({
   goals: read,
   given,
   canWrite,
+  canTry,
   nightly,
   searching,
   now,
@@ -113,6 +114,8 @@ const Ideas = ({
   // The event that a chart or a listed event led here with.
   given?: EventFilter
   canWrite: boolean
+  // Whether pug can say what comes of it when somebody tries one.
+  canTry: boolean
   nightly: boolean
   // Whether pug looks for some by itself.
   searching: boolean
@@ -138,9 +141,10 @@ const Ideas = ({
   const [start] = useState(opening?.key)
 
   // Names can stand below what is large, and a button that was pressed can be gone with it.
+  const focusLarge = () => line.current?.focus()
   const goToLarge = (change: () => void) => {
     flushSync(change)
-    line.current?.focus()
+    focusLarge()
   }
 
   // What an idea is about can't be its own result.
@@ -260,11 +264,14 @@ const Ideas = ({
           showInAddress(large.idea.id, !isShownOpen)
         }}
         isToldBeside={saysWhen}
+        rival={trying === large ? undefined : trying}
+        canTry={canTry}
         nightly={nightly}
         now={now}
         heading={heading}
         goToLarge={goToLarge}
-        onDeleted={() =>
+        focusLarge={focusLarge}
+        goOn={() =>
           goToLarge(() => {
             setPicked({ event: aim.event })
             showInAddress()
@@ -428,6 +435,8 @@ const ProjectIdeas = () => {
   }
 
   const now = new Date()
+  // Nobody but that job ever says what came of trying something.
+  const nightly = isRecent(found?.nightlyTest, now)
   const isMissing = !!found && !found.available
   const isEmpty = isReady && !opening && !canWrite
   const centerEmpty = isEmpty && !found?.failed && !tried?.failed && !isMissing
@@ -460,7 +469,8 @@ const ProjectIdeas = () => {
             goals={goals ?? undefined}
             given={given}
             canWrite={canWrite}
-            nightly={isRecent(found?.nightlyTest, now)}
+            canTry={nightly && !!found?.canTry}
+            nightly={nightly}
             searching={searching}
             now={now}
           />
