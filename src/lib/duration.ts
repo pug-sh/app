@@ -13,11 +13,12 @@ export const formatDuration = (ms: number) => {
 
 const twoDigits = (n: number) => String(n).padStart(2, '0')
 
-// As a player's clock reads it: `0:12`, `1:10`, `1:02:03`.
+// As a player's clock reads it: `0:12`, `1:10`, `1:02:03`, and `-0:12` for what came before the start.
 export const replayClock = (ms: number) => {
-  const s = Math.floor(ms / 1000)
+  const s = Math.floor(Math.abs(ms) / 1000)
   const h = Math.floor(s / 3600)
   const m = Math.floor(s / 60) % 60
-  if (h > 0) return `${h}:${twoDigits(m)}:${twoDigits(s % 60)}`
-  return `${m}:${twoDigits(s % 60)}`
+  const minus = ms < 0 && s > 0 ? '-' : ''
+  if (h > 0) return `${minus}${h}:${twoDigits(m)}:${twoDigits(s % 60)}`
+  return `${minus}${m}:${twoDigits(s % 60)}`
 }

@@ -383,13 +383,14 @@ describe('passive events', () => {
       first_event: 'page_view',
       last_event: 'signup',
     })
-    expect(out.story[0]).toEqual({ type: 'event', at: '0:00', event: 'app_update', passive: true, properties: {} })
+    expect(out.story[0]).toEqual({ type: 'event', at: '-0:05', event: 'app_update', passive: true, properties: {} })
     expect(out.story[1].steps).toEqual([
       { step: 1, at: '0:10', event: 'payment_failed', passive: true, properties: { amount: 9 } },
       { step: 2, at: '1:15', event: 'signup', properties: {} },
       { step: 3, at: '10:00', event: 'invoice_paid', passive: true, properties: {} },
     ])
     expect(out.about).toContain('passive')
+    expect(out.about).toContain('minus')
   })
 
   // One that a server sent has neither a browser nor an address, and every other event would have to say its own again.

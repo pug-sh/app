@@ -28,8 +28,11 @@ const englishDuration = (ms: number) => {
   return `${Math.floor(m / 60)}h ${m % 60}m`
 }
 
-const PASSIVE =
-  "An event marked passive came in without the visitor, such as a push notification or a renewed subscription. The session's times, duration and number of events leave it out, and so does every context: it lists all of its own properties."
+const PASSIVE = [
+  'An event marked passive came in without the visitor, such as a push notification or a renewed subscription.',
+  'A minus in its "at" says that it came before the visitor did anything.',
+  "The session's times, duration and number of events leave it out, and so does every context: it lists all of its own properties.",
+].join(' ')
 
 const TRUNCATED = `Only its last ${SESSION_EVENT_CAP.toLocaleString('en-US')} events are included; its start is missing.`
 
