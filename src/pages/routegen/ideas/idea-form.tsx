@@ -24,7 +24,7 @@ import { ChoiceFilters, ChoicePicker, ChoiceTypes, nothingOf, PickerButton, star
 import { CountLine } from '../goals/count-line'
 import { choiceOf, eventOf, type GoalChoice, isComplete } from '../goals/goal-event'
 import { sameEvent } from '../goals/same-event'
-import type { Aim } from './aims'
+import { type Aim, outcomeOf } from './aims'
 import { writeIdeaAtom } from './ideas.atoms'
 import { LARGE } from './look'
 import { AimName } from './thing-name'
@@ -148,6 +148,7 @@ export const IdeaForm = ({
   goals,
   canComeBack,
   heading,
+  onBegun,
   onChoose,
   onClose,
   onWritten,
@@ -161,6 +162,8 @@ export const IdeaForm = ({
   // Whether coming back is one of the choices.
   canComeBack: boolean
   heading: Ref<HTMLHeadingElement>
+  // Called once it says what people do.
+  onBegun: () => void
   onChoose: (event?: EventFilter) => void
   // Left out where there is nothing behind it to go back to.
   onClose?: () => void
@@ -175,6 +178,10 @@ export const IdeaForm = ({
   const [choice, setChoice] = useState<GoalChoice>(() =>
     start ? choiceOf(start) : nothingOf(startType(store.get(filterSchemaAtom)?.events)),
   )
+  const pick = (next: GoalChoice) => {
+    setChoice(next)
+    if (isComplete(next)) onBegun()
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
   const isHere = useIsHere()
@@ -197,16 +204,9 @@ export const IdeaForm = ({
     setSaving(true)
     setError(undefined)
     try {
-      const idea = await write({
-        event,
-        outcome: {
-          kind: aim.event
-            ? { case: 'sameDayEvent', value: { event: aim.event } }
-            : { case: 'secondWeekReturn', value: {} },
-        },
-      })
+      const idea = await write({ event, outcome: outcomeOf(aim) })
       if (!isHere()) return
-      // The form stays until the next list where the answer doesn't say which idea it is.
+      // The form can stay, where neither the answer nor the list after it has the idea.
       setSaving(false)
       onWritten(idea)
     } catch (err) {
@@ -258,12 +258,12 @@ export const IdeaForm = ({
               <ThingPicker
                 kind={choice.entry.kind}
                 // Another event may not have the properties that the filters name.
-                onPick={kind => kind !== choice.entry.kind && setChoice({ type: 'event', entry: createEntry(kind) })}
+                onPick={kind => kind !== choice.entry.kind && pick({ type: 'event', entry: createEntry(kind) })}
               />
             ) : (
-              <ChoicePicker choice={choice} onPick={setChoice} />
+              <ChoicePicker choice={choice} onPick={pick} />
             )}
-            <ChoiceFilters choice={choice} onPick={setChoice} />
+            <ChoiceFilters choice={choice} onPick={pick} />
           </div>
           <p className="max-w-lg text-sm leading-9 text-muted-foreground">
             {aim.event ? (

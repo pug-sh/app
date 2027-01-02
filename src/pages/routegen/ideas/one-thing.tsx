@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
@@ -242,6 +242,7 @@ export const OneThing = ({
   nightly,
   now,
   heading,
+  goToLarge,
   onDeleted,
 }: {
   thing: Thing<Goal>
@@ -255,7 +256,9 @@ export const OneThing = ({
   onToggle: () => void
   nightly: boolean
   now: Date
-  heading: RefObject<HTMLHeadingElement | null>
+  heading: Ref<HTMLHeadingElement>
+  // Changes something, and puts the focus on the heading.
+  goToLarge: (change: () => void) => void
   onDeleted: () => void
 }) => {
   const { idea, pile } = thing
@@ -298,11 +301,8 @@ export const OneThing = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              // The button goes while the test runs, and would take the focus with it.
-              heading.current?.focus()
-              void testIdea(idea)
-            }}
+            // The button goes while the test runs, and would take the focus with it.
+            onClick={() => goToLarge(() => void testIdea(idea))}
           >
             {testLabel}
           </Button>

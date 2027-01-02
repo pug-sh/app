@@ -223,7 +223,7 @@ describe('before that is known', () => {
   })
 })
 
-// A choice without ideas leads to writing one.
+// A choice without ideas can lead to writing one.
 it('offers only what has ideas to who may only look', async () => {
   have(CALL, PRICING)
   haveIdeas(idea({ ...INVITED, id: 'i9', outcome: reaching(pageEvent('/pricing', '/pricing/')) }))

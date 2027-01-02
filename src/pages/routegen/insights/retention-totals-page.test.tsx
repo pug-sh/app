@@ -19,6 +19,7 @@ import {
   type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { clickFound } from '@/test/click-found'
 import {
   DAY_RANGES,
   FIRST_TIME_EVER,
@@ -127,7 +128,7 @@ const row = (name: string) => screen.getByText(name, { ignore: 'table *' }).clos
 const inRow = (name: string) => within(row(name))
 const pick = async (opener: HTMLElement, option: RegExp) => {
   fireEvent.click(opener)
-  await act(async () => void fireEvent.click(await screen.findByRole('option', { name: option })))
+  await clickFound(screen.findByRole('option', { name: option }))
 }
 const pickEvent = (name: string, event: RegExp) => pick(inRow(name).getByRole('button', { name: 'Event' }), event)
 const switchTo = async (kind: string) => {

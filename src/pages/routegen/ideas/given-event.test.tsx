@@ -11,7 +11,18 @@ import { ideaHref } from '@/lib/goal-link'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
 import { CALL, counts, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
-import { EXPORTED, eventsAnswer, haveEvents, haveIdeas, haveVisitors, INVITED, large, mount } from '@/test/ideas'
+import {
+  EXPORTED,
+  eventsAnswer,
+  haveEvents,
+  haveIdeas,
+  haveJourneys,
+  haveVisitors,
+  INVITED,
+  large,
+  MIRA,
+  mount,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 
 vi.mock('@/api/rpc', async () => {
@@ -154,6 +165,19 @@ describe('an address with an event', () => {
     await mount()
     expect(screen.getByText("This Pug server doesn't have ideas yet.")).toBeTruthy()
     expect(form()).toBeNull()
+  })
+
+  it('leads to who got there with Cancel, for who has no idea yet', async () => {
+    have()
+    haveIdeas()
+    haveJourneys(MIRA)
+    give(buttonEvent('Book a call'))
+    await mount()
+    expect(button('Book a call')).toBeTruthy()
+
+    await press('Cancel')
+    expect(form()).toBeNull()
+    expect(screen.getByRole('link', { name: 'Mira Lund' })).toBeTruthy()
   })
 
   it('leaves the next new idea empty', async () => {

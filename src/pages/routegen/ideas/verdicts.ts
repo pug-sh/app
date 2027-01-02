@@ -96,6 +96,10 @@ export const allSharesOf = (idea: Idea) => {
   ]
 }
 
+/** Whether all they lack is people, or a first test. */
+export const isTooEarly = (ideas: Idea[]) =>
+  ideas.every(({ test }) => !test || test.verdict === Verdict.NEEDS_MORE_PEOPLE)
+
 export const isReturn = ({ outcome }: Idea) => outcome?.kind.case === 'secondWeekReturn'
 
 // What the comparison can't tell, where there is a difference to explain.

@@ -18,6 +18,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
+import { clickFound } from '@/test/click-found'
 import { answerWith, type NewAndLostAnswer, periodFrom, WEEKS } from '@/test/new-and-lost-answers'
 import { insightTypes } from './constants'
 
@@ -201,7 +202,7 @@ describe('New and lost', () => {
   it('can go back to any event', async () => {
     await open()
     await press('purchase')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Any event' })))
+    await clickFound(screen.findByRole('option', { name: 'Any event' }))
     await waitFor(() => expect(lastSpec()?.events).toMatchObject([{ event: { kind: '' } }]))
   })
 
@@ -278,7 +279,7 @@ describe('New and lost', () => {
     await open({ ef: JSON.stringify([row({ kind: '' })]) })
     await screen.findByText('+260')
     await press('Add to dashboard')
-    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    await clickFound(screen.findByRole('option', { name: 'Growth' }))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       {
         displayName: 'New and lost · Any event',

@@ -57,7 +57,7 @@ export const loadIdeasAtom = atom(null, async (get, set) => {
 const projectAtom = atom(get => ({ id: get(activeProjectAtom)?.id, headers: get(projectHeaderAtom) }))
 type InProject = ExtractAtomValue<typeof projectAtom>
 
-// Takes in what a request changed, and reads the list again behind it.
+// Takes in what a request changed, and reads the list again behind it, which can be waited for.
 const changeIdeasAtom = atom(
   null,
   (get, set, project: InProject, change: (ideas: Idea[]) => Idea[] = ideas => ideas) => {
@@ -65,7 +65,7 @@ const changeIdeasAtom = atom(
     set(resultAtom, result =>
       result?.ideas && result.projectId === project.id ? { ...result, ideas: change(result.ideas) } : result,
     )
-    void set(loadIdeasAtom)
+    return set(loadIdeasAtom)
   },
 )
 
@@ -134,13 +134,13 @@ type IdeaFields = {
 }
 
 // Writes an idea down, and tests it behind that. What comes back can be one the project has already, or had, with its
-// test. An answer without it leaves that to the next list.
+// test. An answer without it waits for the next list, which has it.
 export const writeIdeaAtom = atom(null, async (get, set, fields: IdeaFields) => {
   const project = get(projectAtom)
   const { idea } = await get(ideasRPCAtom).create(fields, { headers: project.headers })
   trackFeature({ featureId: 'ideas.add', featureName: 'Add an idea' })
   if (!idea) {
-    set(changeIdeasAtom, project)
+    await set(changeIdeasAtom, project)
     return undefined
   }
   set(changeIdeasAtom, project, ideas => (ideas.some(({ id }) => id === idea.id) ? ideas : [idea, ...ideas]))
