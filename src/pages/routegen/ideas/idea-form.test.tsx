@@ -18,11 +18,13 @@ import {
   EXPORTED,
   haveEvents,
   haveIdeas,
+  haveJourneys,
   haveVisitors,
   INVITED,
   idea,
   ideasAnswer,
   large,
+  MIRA,
   mount,
   reaching,
   UNTESTED,
@@ -169,6 +171,24 @@ describe('an idea on a website', () => {
     expect(chosen()).toBe('Call us')
     expect(said()).toBe(reach('Call us'))
     expect(button('Watch the tour')).toBeTruthy()
+  })
+
+  // What was filled in would be gone.
+  it('stays where somebody got to another choice, and Cancel leads to them', async () => {
+    have(CALL)
+    seen('Watch the tour')
+    await openIn(...SITE)
+    await press('Button')
+    await pick('Pick a button', 'Watch the tour')
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+
+    haveJourneys(MIRA)
+    await press('People coming back')
+    expect(button('Watch the tour')).toBeTruthy()
+
+    await press('Cancel')
+    expect(form()).toBeNull()
+    expect(screen.getByRole('link', { name: 'Mira Lund' })).toBeTruthy()
   })
 })
 
@@ -399,17 +419,34 @@ describe('writing it down', () => {
   })
 
   // A server can leave it out.
-  it('can be pressed again where the answer does not say which idea it is, and shows it with the next list', async () => {
-    await openIn(...APP)
+  it.each([
+    ['nobody got there', [], openIn],
+    ['the form took the place of people', [MIRA], openBeside],
+  ])('waits for the list where the answer does not say which idea it is, and %s', async (_, journeys, open) => {
+    haveJourneys(...journeys)
+    await open(...APP)
     await pick('Pick an event', 'Friend invited')
     ideasRPC.create.mockResolvedValue(create(CreateResponseSchema))
     const list = held()
     ideasRPC.list.mockReturnValue(list.call)
     await press(TEST_IT)
-    expect(canTest()).toBe(true)
+    expect(button('Friend invited')).toBeTruthy()
+    expect(canTest()).toBe(false)
 
     await list.land(ideasAnswer([INVITED]))
+    expect(form()).toBeNull()
     expect(large().textContent).toBe('Friend invited')
+  })
+
+  it('can be pressed again where that list fails too', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await openIn(...APP)
+    await pick('Pick an event', 'Friend invited')
+    ideasRPC.create.mockResolvedValue(create(CreateResponseSchema))
+    ideasRPC.list.mockRejectedValue(new ConnectError('no', Code.Unavailable))
+    await press(TEST_IT)
+    expect(button('Friend invited')).toBeTruthy()
+    expect(canTest()).toBe(true)
   })
 
   it('changes nothing in another project that was opened by then', async () => {
@@ -423,20 +460,32 @@ describe('writing it down', () => {
     expect(localStorage.getItem('pug:ideas::p2')).toBeNull()
   })
 
-  it('leaves who has gone on to another choice by then where they are', async () => {
+  it('leaves who has gone on to another idea by then where they are', async () => {
+    await filled()
+    const written = held()
+    ideasRPC.create.mockReturnValue(written.call)
+    await press(TEST_IT)
+    await press('Report exported')
+    await written.land(create(CreateResponseSchema, { idea: INVITED }))
+    expect(large().textContent).toBe('Report exported')
+    expect(window.location.search).toBe('?idea=i2')
+  })
+
+  // The form stays for another choice, and it is still what they wait for.
+  it('leads to it all the same where another choice was pressed meanwhile', async () => {
     have(CALL)
-    haveIdeas(INVITED)
+    haveIdeas(EXPORTED)
     await openIn(...APP)
     await press('Call us')
-    await pick('Pick an event', 'Report exported')
+    await pick('Pick an event', 'Friend invited')
     const written = held()
     ideasRPC.create.mockReturnValue(written.call)
     await press(TEST_IT)
     await press('People coming back')
-    await written.land(
-      create(CreateResponseSchema, { idea: idea({ ...EXPORTED, outcome: reaching(buttonEvent('Book a call')) }) }),
-    )
-    expect(chosen()).toBe('People coming back')
+    const invited = idea({ ...INVITED, outcome: reaching(buttonEvent('Book a call')) })
+    haveIdeas(EXPORTED, invited)
+    await written.land(create(CreateResponseSchema, { idea: invited }))
+    expect(chosen()).toBe('Call us')
     expect(large().textContent).toBe('Friend invited')
   })
 

@@ -42,6 +42,13 @@ describe('what people do, as a name', () => {
       'Create an account, plan pro, team Blue',
       'plan pro, team Blue',
     ],
+    ['a search by its words', { kind: 'search', filters: [named('query', 'leash')] }, 'Search for “leash”', 'leash'],
+    [
+      'a search narrowed by more',
+      { kind: 'search', filters: [named('query', 'leash'), named('plan', 'pro')] },
+      'Search, query leash, plan pro',
+      'query leash, plan pro',
+    ],
     // Two of them can differ only at the end.
     [
       'one with a long name in full',

@@ -1,18 +1,18 @@
 import { plural, t } from '@lingui/core/macro'
 import { Plural, Trans } from '@lingui/react/macro'
-import type { ReactNode, Ref } from 'react'
-import { type Idea, type IdeaTest, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type ReactNode, type Ref, useId } from 'react'
+import type { Idea, IdeaTest } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
 import { fmtDate } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import type { Aim } from './aims'
-import { LARGE, UNDER_LARGE } from './look'
+import { type Aim, saidKey } from './aims'
+import { LARGE, NOTE, SMALL_TITLE, UNDER_LARGE } from './look'
 import { pileOf } from './piles'
 import { AimName } from './thing-name'
-import { DAY_MS, isEarly, obstacleHere, type obstacleTo } from './verdicts'
+import { DAY_MS, isEarly, isTooEarly, obstacleHere, type obstacleTo } from './verdicts'
 
 // The job that tests ideas at night has a run that works at least once a day, so this leaves a day to spare.
 const NIGHTLY_MS = 2 * DAY_MS
@@ -91,23 +91,18 @@ export const HowFew = ({
   })
 }
 
-// Why it is too early, and when to look again.
-const TooFew = ({
-  tests,
-  name,
-  nightly,
-  now,
-}: {
-  tests: IdeaTest[]
-  name?: ReactNode
-  nightly: boolean
-  now: Date
-}) => {
-  // An idea about a new event is tested from its first day on, so the others say more about the project.
-  const widest = tests.reduce((most, test) => (test.arrivalCount > most.arrivalCount ? test : most))
+// When to look again, where pug expects an answer on a day.
+const expectedDay = (tests: IdeaTest[], now: Date) => {
   const expected = tests.map(({ comparison }) => tsToDate(comparison?.expectedTime)?.getTime() ?? 0)
   const soonest = Math.min(...expected.filter(time => time > now.getTime()))
-  const day = Number.isFinite(soonest) && fmtDate(new Date(soonest))
+  return Number.isFinite(soonest) ? fmtDate(new Date(soonest)) : undefined
+}
+
+const EveryNight = () => <Trans>Pug tests your ideas again every night, and answers once there are enough.</Trans>
+
+const WhyEarly = ({ tests, name }: { tests: IdeaTest[]; name?: ReactNode }) => {
+  // An idea about a new event is tested from its first day on, so the others say more about the project.
+  const widest = tests.reduce((most, test) => (test.arrivalCount > most.arrivalCount ? test : most))
 
   let why: ReactNode
   if (isEarly(widest)) why = <HowFew test={widest} name={name} />
@@ -126,16 +121,13 @@ const TooFew = ({
         </>
       )}
       {why}
-      {sentenceGap()}
-      {nightly && day && t`Pug can probably say more around ${day}.`}
-      {nightly && !day && <Trans>Pug tests your ideas again every night, and answers once there are enough.</Trans>}
     </>
   )
 }
 
 /** What stands large where nothing is worth trying, or nobody can say so yet. */
 export const NoAnswer = ({
-  aim: { key, ideas, event, goal },
+  aim,
   nightly,
   now,
   heading,
@@ -145,17 +137,18 @@ export const NoAnswer = ({
   now: Date
   heading: Ref<HTMLHeadingElement>
 }) => {
+  const { ideas, event, goal } = aim
   const name = event && <AimName event={event} goal={goal} />
   const tests = ideas.flatMap(({ test }) => test ?? [])
-  const isWaiting = tests.every(({ verdict }) => verdict === Verdict.NEEDS_MORE_PEOPLE)
   const obstacle = obstacleHere(ideas)
+  const day = expectedDay(tests, now)
 
   let title: ReactNode
   let text: ReactNode
   if (tests.length === 0) {
     title = <Trans>None of these has been tested yet</Trans>
     text = nightly && t({ message: 'Pug does it tonight.', context: 'several ideas' })
-  } else if (!isWaiting) {
+  } else if (!isTooEarly(ideas)) {
     // Whatever nobody can say yet may be worth trying after all.
     const notWorth = ideas.filter(idea => pileOf(idea) === 'notWorth').length
     title = <Trans>Nothing stands out yet</Trans>
@@ -177,19 +170,21 @@ export const NoAnswer = ({
     text = obstacle ? (
       <WhyNobody obstacle={obstacle} />
     ) : (
-      <TooFew tests={tests} name={name} nightly={nightly} now={now} />
+      <>
+        <WhyEarly tests={tests} name={name} />
+        {sentenceGap()}
+        {nightly && (day ? t`Pug can probably say more around ${day}.` : <EveryNight />)}
+      </>
     )
   }
 
-  // A page translator would keep the words from before a new test, or of the choice before.
-  const said = [key, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
   return (
     <>
       <h2 ref={heading} tabIndex={-1} className={LARGE}>
-        <span key={said}>{title}</span>
+        <span key={saidKey(aim)}>{title}</span>
       </h2>
       <div className={cn('space-y-2.5', UNDER_LARGE)}>
-        {text && <p key={said}>{text}</p>}
+        {text && <p key={saidKey(aim)}>{text}</p>}
         {tests.length > 0 && missesNights(ideas, nightly, now) && (
           <p>
             <MissedNights />
@@ -197,5 +192,53 @@ export const NoAnswer = ({
         )}
       </div>
     </>
+  )
+}
+
+/** The same beside something else that stands large until then, with the day first. */
+export const WhenMore = ({ aim, nightly, now }: { aim: Aim<Goal>; nightly: boolean; now: Date }) => {
+  const { ideas, event, goal } = aim
+  const titleId = useId()
+  const tests = ideas.flatMap(({ test }) => test ?? [])
+  const obstacle = obstacleHere(ideas)
+
+  let when: ReactNode
+  let why: ReactNode
+  if (tests.length === 0) {
+    when = nightly && <Trans>Tonight</Trans>
+    why = <Trans>Pug hasn't tested your ideas yet.</Trans>
+  } else if (obstacle) {
+    why = <WhyNobody obstacle={obstacle} />
+  } else {
+    const day = nightly && expectedDay(tests, now)
+    when = day && <Trans>Around {day}</Trans>
+    why = (
+      <>
+        <WhyEarly tests={tests} name={event && <AimName event={event} goal={goal} />} />
+        {nightly && !day && (
+          <>
+            {sentenceGap()}
+            <EveryNight />
+          </>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <section aria-labelledby={titleId}>
+      <h3 id={titleId} className={SMALL_TITLE}>
+        <Trans>When Pug can say more</Trans>
+      </h3>
+      <div key={saidKey(aim)} className="mt-2 space-y-2">
+        {when && <p className="text-sm">{when}</p>}
+        <p className={NOTE}>{why}</p>
+        {tests.length > 0 && missesNights(ideas, nightly, now) && (
+          <p className={NOTE}>
+            <MissedNights />
+          </p>
+        )}
+      </div>
+    </section>
   )
 }

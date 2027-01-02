@@ -1,5 +1,6 @@
+import type { MessageInitShape } from '@bufbuild/protobuf'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
-import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { Idea, OutcomeSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { eventKey, sameEvent } from '../goals/same-event'
 import { pileOf } from './piles'
 import { areMostlyCookieless } from './verdicts'
@@ -20,11 +21,33 @@ export interface Aim<Goal> {
 
 const RETURN = 'return'
 
+/**
+ * What the browser keeps of a key. That has the values of an event's filters in it, which can be anything, and what is
+ * kept outlives a sign-out. Two keys can have the same digest, and then the page opens with the wrong one.
+ */
+export const digestOf = (key: string) => {
+  let digest = 0
+  for (let at = 0; at < key.length; at++) digest = (Math.imul(digest, 31) + key.charCodeAt(at)) | 0
+  return digest
+}
+
 export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goals: Goal[]): Aim<Goal> => ({
   key: event ? eventKey(event) : RETURN,
   event,
   goal: goals.find(goal => sameEvent(goal.event, event)),
   ideas: [],
+})
+
+/**
+ * Another one for every choice, and after every test. An element that says what the ideas come to has it as its key, or
+ * a page translator would leave the words from before.
+ */
+export const saidKey = ({ key, ideas }: Aim<unknown>) =>
+  [key, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
+
+/** The same as the server has it, for what an idea says and for who got there. */
+export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof OutcomeSchema> => ({
+  kind: event ? { case: 'sameDayEvent', value: { event } } : { case: 'secondWeekReturn', value: {} },
 })
 
 // Coming back, then each goal in the order of the goals, then any other event that an idea is about, each with the ideas
@@ -46,7 +69,7 @@ export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canC
   return [...aims.values()]
 }
 
-/** What of it stands as a choice. Who may only look has no use for one without ideas, which leads to writing the first. */
+/** What of it stands as a choice. For who may only look, those with ideas: the others can lead to writing the first. */
 export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
   canWrite ? aims : aims.filter(({ ideas }) => ideas.length > 0)
 
@@ -59,13 +82,13 @@ export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
 // there is nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
-  { last, isApp, except }: { last?: string; isApp: boolean; except?: EventFilter },
+  { last, isApp, except }: { last?: number; isApp: boolean; except?: EventFilter },
 ) => {
   const others = aims.filter(({ event }) => !event || !sameEvent(event, except))
   const from = others.length > 0 ? others : aims
   const byUse = isApp ? from[0] : from.find(({ goal }) => goal)
   return (
-    from.find(({ key }) => key === last) ??
+    from.find(({ key }) => digestOf(key) === last) ??
     from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
     from.find(({ ideas }) => ideas.length > 0 && !areMostlyCookieless(ideas)) ??
     byUse ??

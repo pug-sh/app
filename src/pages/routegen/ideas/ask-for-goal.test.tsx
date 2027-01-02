@@ -2,15 +2,17 @@ import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { CreateResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { ideaHref } from '@/lib/goal-link'
 import { buttonEvent } from '@/test/goal-events'
-import { CALL, globex, goal, HEADERS, have, held, suggest } from '@/test/goals'
+import { CALL, globex, goal, HEADERS, have, held, inAcme, suggest } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
-import { chosen, haveEvents, haveIdeas, haveVisitors, large, mount } from '@/test/ideas'
+import { chosen, haveEvents, haveIdeas, haveVisitors, large, mount, settle } from '@/test/ideas'
+import { ideasRPC } from '@/test/ideas-rpc'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 
 vi.mock('@/api/rpc', async () => {
@@ -174,6 +176,59 @@ it('asks for another goal where the only one is what the idea is about', async (
   await press('Start free')
   expect(chosen()).toBe('Start free')
   expect(large().textContent).toBe(LEADS_TO_START)
+})
+
+// The project may have some, so a first one isn't what it lacks.
+describe('where the goals could not be read', () => {
+  const FAILED = "Couldn't load the goals"
+  beforeEach(() => void goalsRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable)))
+  // The page asks for the next things once it has the goals.
+  const retry = async () => {
+    await press('Retry')
+    await settle()
+  }
+
+  it('says so, and asks for none', async () => {
+    await mount()
+    expect(screen.getByText(FAILED)).toBeTruthy()
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+    expect(screen.queryByText('Loading')).toBeNull()
+    expect(goalsRPC.suggest).not.toHaveBeenCalled()
+  })
+
+  it('asks for them again, and opens as it would have with them', async () => {
+    openWith(buttonEvent('Book a call'))
+    await mount()
+    have(CALL, STARTED)
+    await retry()
+    // What the new idea is about can't be its own result.
+    expect(chosen()).toBe('Start free')
+    expect(large().textContent).toBe(LEADS_TO_START)
+    expect(screen.queryByText(FAILED)).toBeNull()
+    expect(ideasRPC.list).toHaveBeenCalledOnce()
+  })
+
+  it('asks for a first one after all where there is none', async () => {
+    await mount()
+    have()
+    await retry()
+    expect(large().textContent).toBe(WHAT)
+    expect(offered()).toEqual(['Start free'])
+  })
+
+  it('can be tried again where that fails too', async () => {
+    await mount()
+    await retry()
+    expect(screen.getByText(FAILED)).toBeTruthy()
+    expect(button('Retry').getAttribute('aria-disabled')).not.toBe('true')
+    expect(goalsRPC.list).toHaveBeenCalledTimes(2)
+  })
+
+  it('says only that there are no ideas to who may only look', async () => {
+    await mount(inAcme(OrgRole.VIEWER))
+    expect(screen.getByText('No ideas yet.')).toBeTruthy()
+    expect(screen.queryByText(FAILED)).toBeNull()
+  })
 })
 
 it('marks all of its text', async () => {

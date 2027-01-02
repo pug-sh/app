@@ -9,7 +9,7 @@ import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { ProfileIdentity } from './_identity'
 
-// The parts of a header about one person, for their own pages and for a replay of theirs.
+// The parts of a header about one person, for their own pages and for a replay of theirs. Ideas has their picture too.
 
 // The router imports the profile's shell eagerly, so a static avatar import puts DiceBear on every route's first load.
 // Not React.lazy, which shows its fallback even with the code loaded: React then holds the tab's content for 300ms.
@@ -20,10 +20,13 @@ const avatarAtom = unwrap(atom(() => import('./_avatar').then(module => module.P
 export const HeaderAvatar = ({
   identity,
   bot,
+  className,
   children,
 }: {
   identity?: ProfileIdentity
   bot?: boolean
+  // Of the picture, and of the block in its place.
+  className?: string
   children?: ReactNode
 }) => {
   const ProfileAvatar = useAtomValue(avatarAtom)
@@ -31,9 +34,9 @@ export const HeaderAvatar = ({
   return (
     <div className="relative shrink-0">
       {identity && ProfileAvatar ? (
-        <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
+        <ProfileAvatar identity={identity} bot={bot} className={cn('size-10 rounded-md', className)} />
       ) : (
-        <Skeleton className="size-10 bg-muted-foreground/15" />
+        <Skeleton className={cn('size-10 bg-muted-foreground/15', className)} />
       )}
       {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
     </div>

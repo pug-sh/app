@@ -208,6 +208,11 @@ msgstr "{0, plural, one {Respondeu # pergunta} many {Respondeu # de perguntas} o
 msgid "{0, plural, one {free event} other {free events}}"
 msgstr "{0, plural, one {evento gratuito} many {de eventos gratuitos} other {eventos gratuitos}}"
 
+#. placeholder {0}: Math.round(minutes / 60)
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "{0, plural, one {got there after # hour} other {got there after # hours}}"
+msgstr "{0, plural, one {levou # hora} many {levou # de horas} other {levou # horas}}"
+
 #. placeholder {0}: asked.dashboard.tiles.length
 #: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
 msgid "{0, plural, one {Paste # tile} other {Paste # tiles}}"
@@ -1032,6 +1037,10 @@ msgstr "{MAX_PLACES, plural, other {Estas são as primeiras # ocorrências. Pode
 msgid "{message} You can still continue with {names}."
 msgstr "{message} Você ainda pode continuar com {names}."
 
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "{minutes, plural, one {got there after # minute} other {got there after # minutes}}"
+msgstr "{minutes, plural, one {levou # minuto} many {levou # de minutos} other {levou # minutos}}"
+
 #: src/components/live-map/live-visitors.ts
 #: src/pages/routegen/insights/value-format.ts
 msgid "{minutes}m"
@@ -1188,6 +1197,10 @@ msgstr "{name}, {column}: {count} ({share}, {end})"
 #: src/pages/routegen/insights/charts/path-menu.tsx
 msgid "{name}, {column}: {count} ({share})"
 msgstr "{name}, {column}: {count} ({share})"
+
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "{name}, {count, plural, one {# time} other {# times}}"
+msgstr "{name}, {count, plural, one {# vez} many {# de vezes} other {# vezes}}"
 
 #: src/pages/routegen/settings/theme-status.tsx
 msgid "{name}, always dark"
@@ -1463,6 +1476,10 @@ msgstr "{rest, plural, other {mais #}}"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{rest} in {others}"
 msgstr "{rest} em {others}"
+
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "{returnDayCount, plural, one {came back on # day} other {came back on # days}}"
+msgstr "{returnDayCount, plural, one {voltou em # outro dia} many {voltou em # de outros dias} other {voltou em # outros dias}}"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "{said}, {next}"
@@ -2710,6 +2727,10 @@ msgstr "Um vídeo foi reproduzido até o fim."
 msgid "A video was paused."
 msgstr "Um vídeo foi pausado."
 
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "A visitor from {place}"
+msgstr "Visitante de {place}"
+
 #: src/lib/standard-events.ts
 msgid "A workspace was created."
 msgstr "Um espaço de trabalho foi criado."
@@ -3520,6 +3541,10 @@ msgstr "Arquivar uma conversa"
 msgid "Area"
 msgstr "Áreas"
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Around {day}"
+msgstr "Por volta de {day}"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "Around that time"
 msgstr "Perto desse período"
@@ -4071,6 +4096,18 @@ msgstr "Voltaram nesse mês ou depois"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Came back that week or later"
 msgstr "Voltaram nessa semana ou depois"
+
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "Came from {name}"
+msgstr "Veio de {name}"
+
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "Came through {name}"
+msgstr "Chegou pelo canal {name}"
+
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "Came through the campaign “{name}”"
+msgstr "Chegou pela campanha “{name}”"
 
 #: src/components/event-filters/visit-filters.ts
 #: src/lib/note-categories.ts
@@ -4968,6 +5005,10 @@ msgstr "Não foi possível carregar as contagens de erros nem as verificações 
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "Não foi possível carregar o arquivo. O servidor demorou demais para responder."
 
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Couldn't load more people."
+msgstr "Não foi possível carregar os dados de mais pessoas."
+
 #: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Couldn't load the chart"
 msgstr "Não foi possível carregar o gráfico"
@@ -4977,6 +5018,7 @@ msgid "Couldn't load the emoji. Close this and try again. If that keeps failing,
 msgstr "Não foi possível carregar os emojis. Feche e tente novamente. Se o erro continuar, salve seu trabalho e recarregue a página."
 
 #: src/pages/routegen/goals/index.page.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 msgid "Couldn't load the goals"
 msgstr "Não foi possível carregar os objetivos"
 
@@ -4999,6 +5041,10 @@ msgstr "Não foi possível carregar as notas."
 #: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Couldn't load the saved events"
 msgstr "Não foi possível carregar os eventos salvos"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Couldn't load these people"
+msgstr "Não foi possível carregar os dados destas pessoas"
 
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
@@ -7161,6 +7207,10 @@ msgctxt "how many got to the step that a funnel is split by"
 msgid "Got there"
 msgstr "Chegaram"
 
+#: src/pages/routegen/ideas/person-row.tsx
+msgid "got there within a minute"
+msgstr "levou menos de um minuto"
+
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Got to {from}"
 msgstr "Chegaram a {from}"
@@ -8302,6 +8352,7 @@ msgstr "Carregue o Pug e envie os eventos pelo seu próprio domínio em vez de {
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
 #: src/components/skeleton-rows.tsx
+#: src/pages/routegen/ideas/few-people.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/overview/traffic-ranked-list.tsx
@@ -8427,9 +8478,17 @@ msgstr "Ver um produto"
 msgid "Look at a screen of the app"
 msgstr "Ver uma tela do app"
 
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Look at how people reached “{name}”"
+msgstr "Veja como as pessoas chegaram a “{name}”"
+
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Look at the cart"
 msgstr "Ver o carrinho"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Look at the first day of people who came back"
+msgstr "Veja o primeiro dia de quem voltou"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
@@ -9332,6 +9391,10 @@ msgstr "Ainda não há nenhuma hora completa neste período"
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
 msgstr "Nenhum objetivo ainda. Até haver um, as notas sobre um pico seguem o palpite do Pug sobre o que é um próximo passo."
 
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "No ideas about this yet. To find one:"
+msgstr "Nenhuma ideia sobre isso ainda. Para encontrar uma:"
+
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "No ideas yet."
 msgstr "Nenhuma ideia ainda."
@@ -9768,6 +9831,10 @@ msgstr "Ainda não foi enviado nada ao provedor de pagamentos neste período de 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Nothing stands out yet"
 msgstr "Nada se destaca ainda"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Nothing stands out yet. For a new idea:"
+msgstr "Nada se destaca ainda. Para uma nova ideia:"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "Nothing to compare with yet: this chart has no data from the weeks before."
@@ -11130,6 +11197,10 @@ msgstr "O Pug tem este evento desde {day}, então, nas primeiras semanas, quem j
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "Ultimamente o Pug não tem testado ideias à noite, então os números só mudam quando alguém abre uma ideia e a testa de novo."
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Pug hasn't tested your ideas yet."
+msgstr "O Pug ainda não testou suas ideias."
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Pug in ChatGPT's plugins"
 msgstr "Pug nos plugins do ChatGPT"
@@ -12010,6 +12081,10 @@ msgstr "Buscar emoji"
 msgid "Search events..."
 msgstr "Buscar eventos…"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Search for “{name}”"
+msgstr "Buscar “{name}”"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Search or type a name..."
 msgstr "Buscar ou digitar um nome…"
@@ -12598,6 +12673,10 @@ msgstr "Mostrar a versão clara, daltonismo"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Show light, high contrast"
 msgstr "Mostrar a versão clara, alto contraste"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Show me others"
+msgstr "Mostrar outras pessoas"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Show more"
@@ -14772,12 +14851,24 @@ msgid "tone"
 msgstr "nível"
 
 #: src/pages/routegen/ideas/no-answer.tsx
+msgid "Tonight"
+msgstr "Esta noite"
+
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Too early to say what brings people back"
 msgstr "Ainda é cedo para dizer o que traz as pessoas de volta"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Too early to say what brings people back. Until then:"
+msgstr "Ainda é cedo para dizer o que traz as pessoas de volta. Até lá:"
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Too early to say what leads to “{name}”"
 msgstr "Ainda é cedo para dizer o que leva a “{name}”"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Too early to say what leads to “{name}”. Until then:"
+msgstr "Ainda é cedo para dizer o que leva a “{name}”. Até lá:"
 
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
@@ -15054,6 +15145,7 @@ msgstr "Tente ajustar os filtros ou ver outro período"
 #: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/ideas/details.tsx
+#: src/pages/routegen/ideas/few-people.tsx
 #: src/pages/routegen/ideas/one-thing.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 #: src/pages/routegen/insights/charts/notes-control.tsx
@@ -16152,6 +16244,10 @@ msgstr "Quando"
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "Com esta opção desativada, elas não podem criar organizações nem recebem uma ao criar a conta. Os administradores desta organização continuam podendo."
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "When Pug can say more"
+msgstr "Quando o Pug vai poder dizer mais"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Where"

@@ -1,11 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { pageEvent } from '@/test/goal-events'
-import { answer, CALL, globex, HEADERS, have, held, inAcme, PRICING } from '@/test/goals'
+import { answer, CALL, globex, goal, HEADERS, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
 import {
   choices,
@@ -98,8 +99,23 @@ describe('what somebody wants more of', () => {
     cleanup()
     await mount(store)
     expect(chosen()).toBe('Call us')
+
     // After a reload too.
-    expect(localStorage.getItem('pug:ideas::p1')).toContain('Book a call')
+    cleanup()
+    await mount()
+    expect(chosen()).toBe('Call us')
+  })
+
+  // That stays there after a sign-out, and the values of an event's filters can be anything, somebody's address too.
+  it('leaves nothing of an event in the browser', async () => {
+    const filters = [{ property: 'to', operator: FilterOperator.EQUALS, value: 'ann@example.com' }]
+    have(goal({ id: 'g9', displayName: 'Ann invited', event: { kind: 'invite_sent', filters } }))
+    haveIdeas(INVITED)
+    await mount()
+    await press('Ann invited')
+    const kept = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '')
+    expect(kept).toContain('pug:ideas::p1')
+    expect(kept.map(key => `${key} ${localStorage.getItem(key)}`).join()).not.toMatch(/ann|invite_sent/i)
   })
 
   it('has a form of its own where no idea is about it', async () => {

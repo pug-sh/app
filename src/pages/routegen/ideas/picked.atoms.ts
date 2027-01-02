@@ -5,13 +5,13 @@ import { storedPrefsAtom } from '@/data/stored-prefs'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 
 interface IdeasPrefs {
-  // What the page was left with: the key of an aim.
-  aim?: string
+  // What the page was left with: the digest of an aim's key.
+  aim?: number
 }
 
 const readPrefs = (stored: unknown): IdeasPrefs => {
   const { aim } = (stored ?? {}) as Partial<Record<keyof IdeasPrefs, unknown>>
-  return typeof aim === 'string' ? { aim } : {}
+  return typeof aim === 'number' ? { aim } : {}
 }
 
 const prefsAtom = atomFamily((whose: string) => storedPrefsAtom(`pug:ideas:${whose}`, readPrefs))
