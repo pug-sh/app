@@ -29,6 +29,23 @@ it('says that it was copied for two seconds after the last press', async () => {
   expect(result.current.copied).toBe(false)
 })
 
+// Both land in one render.
+it.each(['just after', 'just before'])(
+  "gives a copy its own two seconds that lands %s the last one's ran out",
+  async when => {
+    const { result, press, wait } = mount()
+    await press()
+    await act(async () => {
+      if (when === 'just after') vi.advanceTimersByTime(2000)
+      await result.current.copy('a text')
+      if (when === 'just before') vi.advanceTimersByTime(2000)
+    })
+    expect(result.current.copied).toBe(true)
+    await wait(2000)
+    expect(result.current.copied).toBe(false)
+  },
+)
+
 it('leaves no timer behind', async () => {
   const { unmount, press } = mount()
   await press()

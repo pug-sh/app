@@ -14,13 +14,14 @@ const write = async (text: string | Promise<string>) => {
 }
 
 export function useCopyToClipboard() {
-  // Counts the copies while "Copied" shows, so that each of them keeps it there for its own two seconds.
-  const [copies, setCopies] = useState(0)
+  // A new object for each copy, kept while "Copied" shows: each copy gets its own two seconds, even one that lands just as
+  // the last one's run out.
+  const [lastCopy, setLastCopy] = useState<object | null>(null)
   useEffect(() => {
-    if (copies === 0) return
-    const timer = setTimeout(() => setCopies(0), 2000)
+    if (!lastCopy) return
+    const timer = setTimeout(() => setLastCopy(last => (last === lastCopy ? null : last)), 2000)
     return () => clearTimeout(timer)
-  }, [copies])
+  }, [lastCopy])
 
   // Answers whether the text was copied.
   //
@@ -46,8 +47,8 @@ export function useCopyToClipboard() {
       return false
     }
     if (context) trackEvent('copied', { context })
-    setCopies(count => count + 1)
+    setLastCopy({})
     return true
   }
-  return { copied: copies > 0, copy }
+  return { copied: lastCopy !== null, copy }
 }
