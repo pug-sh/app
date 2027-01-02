@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, type Try, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
-import { at, BACK, comparison, idea, reaching, SHARES, search, test } from '@/test/ideas'
+import { at, attempt, BACK, comparison, idea, reaching, SHARES, search, test } from '@/test/ideas'
 import { aimsOf } from './aims'
 import { pilesOf, shortListOf } from './piles'
 
@@ -261,6 +261,60 @@ it('has names first, then buttons and screens, then addresses, each with what mo
   expect(idsOf(open)).toEqual(['waiting', 'never'])
 })
 
+describe('what somebody tries', () => {
+  const tries = (id: string, verdict: Verdict, ...tries: Try[]) => idea({ ...tested(id, verdict), tries })
+  const ended = (day: string, result = TryResult.UNSPECIFIED) => attempt({ id: day, endTime: at(day), result })
+  const { HOLDS_UP, NO_DIFFERENCE, NEEDS_MORE_PEOPLE } = Verdict
+  const sorted = (ideas: Idea[], at?: number) => {
+    const { trying, worth, notWorth, open, tried } = pilesIn(ideas, at)
+    return [trying?.idea.id, ...[worth, notWorth, open, tried].map(idsOf)]
+  }
+
+  it.each([HOLDS_UP, NO_DIFFERENCE, NEEDS_MORE_PEOPLE])('is in no pile, whatever a test says of it: %s', verdict => {
+    expect(sorted([tested('a', HOLDS_UP), tries('b', verdict, attempt())])).toEqual(['b', ['a'], [], [], []])
+  })
+
+  it('is about one result alone', () => {
+    const other = idea({ ...tries('b', HOLDS_UP, attempt()), outcome: reaching(ORDER.event) })
+    expect(sorted([tested('a', HOLDS_UP), other])).toEqual([undefined, ['a'], [], [], []])
+    expect(sorted([tested('a', HOLDS_UP), other], 2)).toEqual(['b', [], [], [], []])
+  })
+
+  it('is that alone once it is tried again', () => {
+    const again = tries('a', HOLDS_UP, attempt({ id: 'again' }), ended('2026-09-05', TryResult.WORKS))
+    expect(sorted([again])).toEqual(['a', [], [], [], []])
+  })
+
+  // Or its answer would be gone before anybody has read it.
+  it('stays that once it has a result, until somebody ends it', () => {
+    const answered = attempt({ result: TryResult.WORKS })
+    expect(sorted([tries('a', HOLDS_UP, answered)])).toEqual(['a', [], [], [], []])
+  })
+
+  it('goes to what was tried before with its result, the last one first', () => {
+    const ideas = [
+      tries('a', HOLDS_UP, ended('2026-09-05', TryResult.WORKS)),
+      tries('b', NO_DIFFERENCE, ended('2026-09-15', TryResult.DID_NOT_HELP)),
+      tries('c', NEEDS_MORE_PEOPLE, ended('2026-09-10', TryResult.CANNOT_TELL)),
+      tested('d', HOLDS_UP),
+    ]
+    expect(sorted(ideas)).toEqual([undefined, ['d'], [], [], ['b', 'c', 'a']])
+    // It says what came of it, and not why it isn't worth pushing.
+    expect(pilesIn(ideas).tried.map(({ reason }) => reason)).toEqual([undefined, undefined, undefined])
+  })
+
+  // One wrong press would take the best of them away for good.
+  it('goes back to where it was when it is stopped before that', () => {
+    const ideas = [tries('a', HOLDS_UP, ended('2026-09-05')), tries('b', NO_DIFFERENCE, ended('2026-09-05'))]
+    expect(sorted(ideas)).toEqual([undefined, ['a'], ['b'], [], []])
+  })
+
+  it('goes by its last result after one more try that was stopped', () => {
+    const again = tries('a', HOLDS_UP, ended('2026-09-15'), ended('2026-09-05', TryResult.WORKS))
+    expect(sorted([again])).toEqual([undefined, [], [], [], ['a']])
+  })
+})
+
 describe('the names on the page', () => {
   const plain = (id: string, n: bigint) => tested(id, Verdict.NO_DIFFERENCE, did(n))
   const page = (path: string, n: bigint) => idea({ ...plain(path, n), event: pageEvent(path, `${path}/`) })
@@ -298,6 +352,14 @@ describe('the names on the page', () => {
     const away = ['a', 'b', 'c', 'd'].map(id => tested(id, Verdict.OTHER_WAY))
     expect(short(away)).toEqual([[], 4])
     expect(short(away.slice(1))).toBeUndefined()
+  })
+
+  // What was tried last would be the one that is missing.
+  it('have addresses among what was tried before', () => {
+    const tries = [attempt({ endTime: at('2026-09-05'), result: TryResult.WORKS })]
+    const ideas = [idea({ ...page('/a', 90n), tries }), idea({ ...plain('b', 80n), tries })]
+    const { tried } = pilesIn(ideas)
+    expect(idsOf(shortListOf(tried, { most: 5 })?.names ?? [])).toEqual(['/a', 'b'])
   })
 
   // Or it would be gone from its list by the press that showed it.

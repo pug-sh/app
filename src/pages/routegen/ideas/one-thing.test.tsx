@@ -6,11 +6,13 @@ import { trackFeature } from '@/test/goals-rpc'
 import {
   at,
   comparison,
+  crowds,
   haveIdeas,
   INVITED,
   idea,
   inLarge,
   large,
+  lines,
   mount,
   reaching,
   shown,
@@ -47,11 +49,6 @@ const wish = (verdict: Verdict, init: Init = {}, rest: Partial<Parameters<typeof
     ...rest,
   })
 
-// What stands large, line by line.
-const lines = () =>
-  [...(large().parentElement?.querySelectorAll('h2, p') ?? [])].map(({ textContent }) =>
-    textContent?.replace(/\s+/g, ' ').trim(),
-  )
 const see = async (...ideas: Idea[]) => {
   haveIdeas(...ideas)
   shown(ideas[0].id)
@@ -226,12 +223,9 @@ describe('what Pug can not say yet', () => {
 })
 
 describe('the two crowds', () => {
-  const counted = () =>
-    [...document.querySelectorAll('svg path[fill]')].map(path => path.getAttribute('d')?.match(/M/g)?.length)
-
   it('are a hundred people each, with those who come back in colour', async () => {
     await see(wish(Verdict.HOLDS_UP))
-    expect(counted()).toEqual([33, 21])
+    expect(crowds()).toEqual([33, 21])
     const others = [...document.querySelectorAll('svg path:not([fill])')]
     expect(others.map(path => path.getAttribute('d')?.match(/M/g)?.length)).toEqual([67, 79])
   })
@@ -242,7 +236,7 @@ describe('the two crowds', () => {
       '82 of 1,000 who do it come back',
       "15 of 1,000 similar people who don't",
     ])
-    expect(counted()).toEqual([82, 15])
+    expect(crowds()).toEqual([82, 15])
   })
 
   it('are numbers alone where nobody could count them', async () => {
@@ -251,14 +245,14 @@ describe('the two crowds', () => {
       '9 of 10,000 who do it come back',
       "4 of 10,000 similar people who don't",
     ])
-    expect(counted()).toEqual([])
+    expect(crowds()).toEqual([])
   })
 
   // Where nobody comes back, no one is in colour.
   it('can have nobody in them', async () => {
     const none = { comparison: { ...WISH, reachedShare: 0, othersReachedShare: 0 } }
     expect((await see(wish(Verdict.NO_DIFFERENCE, none))).at(-2)).toBe('0 of 100 who do it come back')
-    expect(counted()).toEqual([])
+    expect(crowds()).toEqual([])
   })
 })
 

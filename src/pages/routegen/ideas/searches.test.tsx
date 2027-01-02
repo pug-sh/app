@@ -1,13 +1,14 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Idea, type Search, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, type Search, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ideaHref } from '@/lib/goal-link'
 import { CALL, have, held, inAcme } from '@/test/goals'
 import { insightsRPC } from '@/test/goals-rpc'
 import {
   at,
+  attempt,
   choices,
   chosen,
   EXPORTED,
@@ -252,6 +253,18 @@ describe('without anything to try', () => {
     haveJourneys()
     await see(search({ arrivalCount: 300n }))
     expect(lines()).toEqual(['Nothing stands out yet', 'Pug tried 1 thing and keeps looking.'])
+  })
+
+  it('says it of everything else where something was tried', async () => {
+    const tries = [attempt({ endTime: at('2026-09-10'), result: TryResult.DID_NOT_HELP })]
+    haveIdeas(idea({ ...EXPORTED, tries }))
+    await see(search({ triedCount: 48n }))
+    expect(large().previousElementSibling?.textContent).toBe(
+      'Nothing else stands out yet. Pug tried 48 things and keeps looking. For a new idea:',
+    )
+    haveJourneys()
+    await see(search({ triedCount: 48n }))
+    expect(lines()).toEqual(['Nothing else stands out yet', 'Pug tried 48 things and keeps looking.'])
   })
 
   it('does not say that it keeps looking where nobody does', async () => {

@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Journey, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Journey, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
@@ -11,6 +11,7 @@ import { CALL, globex, HEADERS, have, held, inAcme } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
 import {
   at,
+  attempt,
   chosen,
   EXPORTED,
   haveEvents,
@@ -131,6 +132,14 @@ describe('a few people who got there', () => {
     haveJourneys(MIRA)
     await mount()
     expect(lines()).toEqual(['Nothing stands out yet. For a new idea:', FIRST_DAY])
+  })
+
+  it('stand there for a new idea where nothing stands out but what was tried', async () => {
+    const tries = [attempt({ endTime: at('2026-09-10'), result: TryResult.WORKS })]
+    haveIdeas(idea({ ...INVITED, tries }))
+    haveJourneys(MIRA)
+    await mount()
+    expect(lines()).toEqual(['Nothing else stands out yet. For a new idea:', FIRST_DAY])
   })
 
   it('have the names that the project has for things', async () => {

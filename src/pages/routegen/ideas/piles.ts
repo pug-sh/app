@@ -1,9 +1,11 @@
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, type Try, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { resolveKind } from '@/lib/event-aliases'
 import { aboutWhat } from '@/lib/listed-event'
+import { tsToDate } from '@/lib/timestamp'
 import { sameEvent } from '../goals/same-event'
 import { type Aim, isFound } from './aims'
+import { lastResult, runningTry } from './tries'
 import { reachedAfter, sharesOf, usuallyDo } from './verdicts'
 
 type Pile = 'worth' | 'notWorth' | 'open'
@@ -35,6 +37,9 @@ export interface Thing<Goal> {
   isFound: boolean
   pile: Pile
   reason?: Reason
+  // The try that runs, or else the last one that had a result. With either it stands apart from the piles.
+  trying?: Try
+  tried?: Try
 }
 
 const ADDRESS = 2
@@ -45,6 +50,8 @@ const nameRank = ({ idea: { displayName, event }, goal }: Thing<unknown>) => {
   return resolveKind(event.kind) === 'page_view' ? ADDRESS : 1
 }
 const hasName = (thing: Thing<unknown>) => nameRank(thing) !== ADDRESS
+
+const endedAt = ({ tried }: Thing<unknown>) => tsToDate(tried?.endTime)?.getTime() ?? 0
 
 const isOnTheWay = (idea: Idea) => !!idea.test?.usualStep || (reachedAfter(idea) ?? 0) > 0.5
 
@@ -94,21 +101,28 @@ const byNews = by<Thing<unknown>>(
 )
 const byUse = by<Thing<unknown>>(nameRank, ({ idea }) => -(usuallyDo(idea) ?? 0))
 
-/** What the ideas about one aim come to, each pile in the order in which it is read. */
+/**
+ * What the ideas about one aim come to, each pile in the order in which it is read, and apart from them what somebody is
+ * trying and what was tried before.
+ */
 export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
   const things = aim.ideas.flatMap((idea): Thing<Goal>[] => {
     const { event } = idea
     if (!event) return []
     const pile = pileOf(idea)
     const goal = aims.find(each => each.goal && sameEvent(each.event, event))?.goal
-    const reason = pile === 'notWorth' ? reasonOf(idea, event, aim, aims) : undefined
-    return [{ idea, goal, isFound: isFound(aim, idea), pile, reason }]
+    const trying = runningTry(idea)
+    const tried = trying ? undefined : lastResult(idea)
+    const reason = pile === 'notWorth' && !trying && !tried ? reasonOf(idea, event, aim, aims) : undefined
+    return [{ idea, goal, isFound: isFound(aim, idea), pile, reason, trying, tried }]
   })
-  const named = (name: Pile) => things.filter(({ pile }) => pile === name)
+  const named = (name: Pile) => things.filter(({ pile, trying, tried }) => pile === name && !trying && !tried)
   return {
+    trying: things.find(({ trying }) => trying),
     worth: named('worth').sort(byNews),
     notWorth: named('notWorth').sort(byUse),
     open: named('open').sort(byUse),
+    tried: things.filter(({ tried }) => tried).sort(by(thing => -endedAt(thing))),
   }
 }
 
@@ -120,7 +134,8 @@ export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
 export const shortListOf = <Goal>(things: Thing<Goal>[], { most, large }: { most: number; large?: Thing<Goal> }) => {
   const plain = things.filter(({ reason }) => !reason || reason === 'same')
   if (plain.length === 0) return things.length > most ? { names: [], more: things.length } : undefined
-  const withName = plain.filter(hasName)
+  // What somebody has tried is known by its address too.
+  const withName = plain.filter(thing => hasName(thing) || thing.tried)
   const few = (withName.length > 0 ? withName : plain).slice(0, most)
   const names = plain.filter(thing => few.includes(thing) || thing === large)
   return { names, more: things.length - names.length }

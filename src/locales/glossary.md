@@ -215,6 +215,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | hold up | confirmarse | what an idea does whose people did better than others like them |
 | others like them | personas similares | the people whom those of an idea are compared with. “Similares” over a column, “casos similares” where they can be visits too |
 | worth trying, not worth pushing | vale la pena probar, no vale la pena insistir | what the Ideas page says of a thing that people do |
+| try something, tried before | probar, ya se probó | getting more people to do what the Ideas page names. What Pug does is “evaluar” |
+| around {day} | hacia el {day} | when Pug can probably say more |
 | reach a goal or a result | llegar a “{goal}”, alcanzar el resultado “{result}” | “Alcanzar” needs the noun before the name |
 | likely real, could be chance | probablemente real, podría ser casualidad | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
@@ -409,6 +411,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | hold up | confirmar-se | what an idea does whose people did better than others like them |
 | others like them | pessoas semelhantes | the people whom those of an idea are compared with. “Semelhantes” over a column, “casos semelhantes” where they can be visits too |
 | worth trying, not worth pushing | vale a pena tentar, não vale a pena insistir | what the Ideas page says of a thing that people do |
+| try something, tried before | tentar, já foi tentado | getting more people to do what the Ideas page names. What Pug does is “testar” |
+| around {day} | por volta de {day} | when Pug can probably say more |
 | reach a goal or a result | chegar a “{goal}”, chegar ao resultado “{result}” | |
 | likely real, could be chance | provavelmente real, pode ser obra do acaso | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
@@ -525,6 +529,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | hold up | подтверждаться | what an idea does whose people did better than others like them |
 | others like them | похожие на них | the people whom those of an idea are compared with |
 | worth trying, not worth pushing | стоит попробовать, не стоит продвигать | what the Ideas page says of a thing that people do |
+| try something, tried before | пробовать, уже пробовали | getting more people to do what the Ideas page names. What Pug does is «проверять» |
+| around {day} | примерно к {day} | when Pug can probably say more |
 | reach a goal or a result | дойти до результата «{goal}» | the noun goes before the name, which can't be declined |
 | likely real, could be chance | вряд ли случайность; возможно, случайность | what a difference between groups or periods is. «Реально» is colloquial |
 | visit | визит | in an idea, one visitor on one day |
@@ -684,6 +690,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | hold up | 成立 | what an idea does whose people did better than others like them |
 | others like them | 类似的人 | the people whom those of an idea are compared with |
 | worth trying, not worth pushing | 值得一试, 不值得投入 | what the Ideas page says of a thing that people do |
+| try something, tried before | 尝试, 之前尝试过 | getting more people to do what the Ideas page names. What Pug does is 验证 |
+| around {day} | {day}前后 | when Pug can probably say more |
 | reach a goal or a result | 达成“{goal}” | |
 | likely real, could be chance | 很可能是真实差异, 可能只是偶然 | what a difference between groups is. Of a change since the period before it is 很可能是真实变化 |
 | visit | 访问 | in an idea, one visitor on one day: 3次访问 |

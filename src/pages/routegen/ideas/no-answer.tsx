@@ -12,6 +12,7 @@ import { type Aim, saidKey, triedFor, writtenIn } from './aims'
 import { LARGE, UNDER_LARGE } from './look'
 import { pileOf } from './piles'
 import { AimName } from './thing-name'
+import { lastResult } from './tries'
 import { DAY_MS, isEarly, isTooEarly, obstacleHere, type obstacleTo } from './verdicts'
 
 // The job that tests ideas at night has a run that works at least once a day, so this leaves a day to spare.
@@ -169,9 +170,12 @@ export const NoAnswer = ({
     title = <Trans>None of these has been tested yet</Trans>
     text = nightly && t({ message: 'Pug does it tonight.', context: 'several ideas' })
   } else if (!isTooEarly(ideas)) {
+    // What was tried before says by itself what came of it.
+    const others = ideas.filter(idea => !lastResult(idea))
     // Whatever nobody can say yet may be worth trying after all.
-    const notWorth = ideas.filter(idea => pileOf(idea) === 'notWorth').length
-    title = <Trans>Nothing stands out yet</Trans>
+    const notWorth = others.filter(idea => pileOf(idea) === 'notWorth').length
+    title =
+      others.length < ideas.length ? <Trans>Nothing else stands out yet</Trans> : <Trans>Nothing stands out yet</Trans>
     if (search && searching) {
       const tried = triedFor(aim)
       text = plural(tried, {

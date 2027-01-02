@@ -1,9 +1,9 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { type Idea, OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, OutcomeSchema, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent } from '@/test/goal-events'
-import { at, BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
+import { at, attempt, BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
 import { type Aim, aimsOf, choicesOf, digestOf, isFound, startAim, triedFor } from './aims'
 
 const PRICING = pageEvent('/pricing', '/pricing/')
@@ -85,6 +85,21 @@ it('opens with what it was left with, as long as that is there', () => {
 it('opens with what has something worth trying, or else with what has ideas at all', () => {
   expect(startsWith(aimsOf([about('a'), worth('b', reaching(CALL))], goals))).toBe('g2')
   expect(startsWith(aimsOf([about('b', reaching(CALL))], goals))).toBe('g2')
+})
+
+// Somebody waits for what that says.
+it('opens with what is being tried, unless it was left with something else', () => {
+  const trying = idea({ ...waiting('b', reaching(CALL)), tries: [attempt()] })
+  const aims = aimsOf([worth('a'), trying], goals)
+  expect(startsWith(aims)).toBe('g2')
+  expect(startsWith(aims, 'return')).toBe('back')
+})
+
+it('opens with what there is still to try, and not with what was', () => {
+  const tried = attempt({ endTime: at('2026-09-10'), result: TryResult.WORKS })
+  const before = idea({ ...worth('a'), tries: [tried] })
+  expect(startsWith(aimsOf([before, worth('b', reaching(CALL))], goals))).toBe('g2')
+  expect(startsWith(aimsOf([before], goals))).toBe('back')
 })
 
 // An app lives by who comes back, and a website by its goals.

@@ -233,6 +233,16 @@ msgstr "{0, plural, other {文件有#条警告。}}"
 msgid "{0, plural, one {This is the one sent by the most people.} other {These are the # sent by the most people.}}"
 msgstr "{0, plural, other {这是发送人数最多的#个事件。}}"
 
+#. placeholder {0}: before.count
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{0, plural, one {Too early to say. Before, # of {of} new visitors did it.} other {Too early to say. Before, # of {of} new visitors did it.}}"
+msgstr "{0, plural, other {现在判断还为时过早。之前，每{of}位新访客中有#位这样做。}}"
+
+#. placeholder {0}: before.count
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{0, plural, one {Too early to say. Before, # of {of} visitors did it.} other {Too early to say. Before, # of {of} visitors did it.}}"
+msgstr "{0, plural, other {现在判断还为时过早。之前，每{of}位访客中有#位这样做。}}"
+
 #. placeholder {0}: chapter.views
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "{0, plural, one {viewed # time} other {viewed # times}}"
@@ -391,6 +401,14 @@ msgstr "{both, plural, other {其中#人触发过不止一个事件。“事件�
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{came, plural, one {Counted from {day} on: {did} of # new visitor did this.} other {Counted from {day} on: {did} of # new visitors did this.}}"
+msgstr "{came, plural, other {自{day}起统计：#位新访客中有{did}位这样做过。}}"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{came, plural, one {Counted from {day} on: this was done in {did} of # visit.} other {Counted from {day} on: this was done in {did} of # visits.}}"
+msgstr "{came, plural, other {自{day}起统计：#次访问中有{did}次这样做过。}}"
 
 #: src/pages/routegen/insights/trend.ts
 msgid "{change} a month"
@@ -995,6 +1013,30 @@ msgstr "{last}，{length}"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{later, plural, one {# more started too recently.} other {# more started too recently.}}"
 msgstr "{later, plural, other {另有#人距第一个事件的时间还不够长。}}"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, no {No} other {Not yet}}: {now} of {of} new visitors, as before."
+msgstr "{lead, select, no {没有} other {还没有}}：每{of}位新访客中有{now}位，与之前相同。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, no {No} other {Not yet}}: {now} of {of} visitors, as before."
+msgstr "{lead, select, no {没有} other {还没有}}：每{of}位访客中有{now}位，与之前相同。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, unclear {Not clearly} other {Not yet}}: {now} of {of} new visitors."
+msgstr "{lead, select, unclear {不明确} other {还没有}}：每{of}位新访客中有{now}位。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, unclear {Not clearly} other {Not yet}}: {now} of {of} visitors."
+msgstr "{lead, select, unclear {不明确} other {还没有}}：每{of}位访客中有{now}位。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, yes {Yes} looks {It looks like it so far} no {No} unclear {Not clearly} other {Not yet}}: {now} of {of} new visitors, and {before} before."
+msgstr "{lead, select, yes {是的} looks {目前看来是} no {没有} unclear {不明确} other {还没有}}：每{of}位新访客中有{now}位，之前是{before}位。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "{lead, select, yes {Yes} looks {It looks like it so far} no {No} unclear {Not clearly} other {Not yet}}: {now} of {of} visitors, and {before} before."
+msgstr "{lead, select, yes {是的} looks {目前看来是} no {没有} unclear {不明确} other {还没有}}：每{of}位访客中有{now}位，之前是{before}位。"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "{length} so far"
@@ -1629,7 +1671,7 @@ msgstr "{skipped, plural, other {#个事件未计入：没有可累加的数值�
 msgid "{skippedSpend, plural, one {# event to divide by isn't counted: it has no number to add up.} other {# events to divide by aren't counted: they have no number to add up.}}"
 msgstr "{skippedSpend, plural, other {#个作为除数的事件未计入：没有可累加的数值。}}"
 
-#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/crowds.tsx
 msgctxt "so many people of a round number of them"
 msgid "{some} of {all}"
 msgstr "{all}人中{some}人"
@@ -1747,6 +1789,10 @@ msgstr "{total}秒"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, other {#个属性}}"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "{tried, plural, one {Nothing else stands out yet. Pug tried # thing and keeps looking. For a new idea:} other {Nothing else stands out yet. Pug tried # things and keeps looking. For a new idea:}}"
+msgstr "{tried, plural, other {目前没有其他突出的发现。Pug 验证了#件事，还在继续寻找。想找新想法，可以：}}"
 
 #: src/pages/routegen/ideas/few-people.tsx
 msgid "{tried, plural, one {Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:} other {Nothing stands out yet. Pug tried # things and keeps looking. For a new idea:}}"
@@ -3887,6 +3933,15 @@ msgstr "税前"
 msgid "Before that, it was {did} against {others}."
 msgstr "在此之前是{did}对{others}。"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Before, it was {didBefore} of {cameBefore}."
+msgstr "之前，{cameBefore}位中有{didBefore}位。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgctxt "so many of all visits"
+msgid "Before, it was {didBefore} of {cameBefore}."
+msgstr "之前，{cameBefore}次中有{didBefore}次。"
+
 #: src/pages/routegen/insights/csv-export.ts
 msgctxt "the number that a range ends before"
 msgid "Below"
@@ -5762,6 +5817,22 @@ msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "这样做的人"
 
+#: src/pages/routegen/ideas/crowds.tsx
+msgid "did it before"
+msgstr "之前这样做的比例"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Did more people do it?"
+msgstr "当时这样做的人变多了吗？"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Did they come back?"
+msgstr "这些人回来了吗？"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Did they reach “{goal}”?"
+msgstr "这些访客达成“{goal}”了吗？"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Did you mean"
 msgstr "是不是要找"
@@ -5842,6 +5913,18 @@ msgstr "除数"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Do an event"
 msgstr "触发事件"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Do more people do it?"
+msgstr "这样做的人变多了吗？"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Do they come back?"
+msgstr "这些人会回来吗？"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Do they reach “{goal}”?"
+msgstr "这些访客会达成“{goal}”吗？"
 
 #: src/pages/routegen/insights/nested-totals.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
@@ -7152,6 +7235,10 @@ msgstr "来源步骤"
 msgid "from the start of a visit"
 msgstr "从访问开始起"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "From today on, you're trying to get more people to do this"
+msgstr "从今天起，你在尝试让更多人这样做"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
 msgstr "全宽"
@@ -7861,6 +7948,14 @@ msgstr "它可以在你所有组织的每个项目中执行操作"
 msgid "It doesn't hold on {failing}."
 msgstr "在 {failing} 上不成立。"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "It doesn't look like it so far."
+msgstr "目前看来不会。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "It doesn't look like it so far. If it stays that way, Pug will be sure around {day}."
+msgstr "目前看来不会。如果一直这样，Pug 会在{day}前后确定。"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "It holds on {holding}."
 msgstr "在 {holding} 上成立。"
@@ -7876,6 +7971,10 @@ msgstr "乍看不错，但没有这样做的类似的人回来的比例也差不
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "It looks good at first, but similar visitors who don't do it reach “{goal}” about as often."
 msgstr "乍看不错，但没有这样做的类似访客达成“{goal}”的比例也差不多。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "It looks like this works"
+msgstr "看来这样做有效"
 
 #: src/pages/routegen/dashboards/use-incoming.ts
 msgid "It may come from another version of Pug."
@@ -8281,6 +8380,14 @@ msgstr "图例"
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Less about this"
 msgstr "收起"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Less often than similar people."
+msgstr "回来的比例低于类似的人。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Less often than similar visitors."
+msgstr "达成的比例低于类似访客。"
 
 #: src/components/event-filters/filter-model.ts
 msgid "less or equal"
@@ -8850,6 +8957,14 @@ msgstr "更多表情符号"
 msgid "More events than usual: {count}"
 msgstr "事件多于平常：{count}个"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "More often than similar people, but not all of the time."
+msgstr "回来的比例高于类似的人，但并非一直如此。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "More often than similar visitors, but not all of the time."
+msgstr "达成的比例高于类似访客，但并非一直如此。"
+
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More pageviews than usual: {count}"
 msgstr "页面浏览量高于平常：{count}次"
@@ -8978,6 +9093,18 @@ msgstr "自有域名下的子域名包含在付费套餐中。"
 #: src/pages/routegen/ideas/ask-for-goal.tsx
 msgid "Nearly all visitors come without cookies, so Pug can't tell who comes back."
 msgstr "几乎所有访客都没有 Cookie，因此 Pug 无法判断谁回来过。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Nearly everybody does it so far, so hardly anybody is left to compare them with."
+msgstr "目前几乎人人都这样做，剩下可以比较的人太少。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Nearly everybody does it so far, so hardly anybody is left to compare them with. If it stays that way, Pug will be sure around {day}."
+msgstr "目前几乎人人都这样做，剩下可以比较的人太少。如果一直这样，Pug 会在{day}前后确定。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Nearly everybody does it, so hardly anybody is left to compare them with."
+msgstr "几乎人人都这样做，剩下可以比较的人太少。"
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -9220,6 +9347,14 @@ msgstr "新视频"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "New video {name}"
 msgstr "新视频：{name}"
+
+#: src/pages/routegen/ideas/crowds.tsx
+msgid "new visitors did it then"
+msgstr "新访客当时这样做的比例"
+
+#: src/pages/routegen/ideas/crowds.tsx
+msgid "new visitors do it now"
+msgstr "新访客目前这样做的比例"
 
 #: src/components/changelog/whats-new.tsx
 msgid "New:"
@@ -9498,6 +9633,14 @@ msgstr "在看板的筛选条件下，此时间范围内没有位置数据"
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "No metered events in this window"
 msgstr "此时间范围内没有已计量的事件"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "No more often than similar people."
+msgstr "回来的比例并不高于类似的人。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "No more often than similar visitors."
+msgstr "达成的比例并不高于类似访客。"
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "No new person has their second week behind them yet."
@@ -9899,6 +10042,14 @@ msgstr "之后没有可比较的内容。可以在“趋势”中细分。"
 #: src/lib/query-limits.ts
 msgid "Nothing comes after the last step to compare"
 msgstr "最后一步之后没有可比较的内容"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Nothing else stands out yet"
+msgstr "目前没有其他突出的发现"
+
+#: src/pages/routegen/ideas/few-people.tsx
+msgid "Nothing else stands out yet. For a new idea:"
+msgstr "目前没有其他突出的发现。想找新想法，可以："
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
@@ -10391,6 +10542,10 @@ msgstr "类似的人"
 #: src/pages/routegen/ideas/like-them.tsx
 msgid "Others like them came in the same month, on the same system and, on a website, from the same source."
 msgstr "类似的人在同一个月到来，使用相同的操作系统；如果是网站，来源也相同。"
+
+#: src/pages/routegen/ideas/sentences.tsx
+msgid "Over all the months so far, also before you tried it:"
+msgstr "迄今为止的所有月份，包括尝试之前："
 
 #: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
@@ -11195,6 +11350,10 @@ msgstr "当某个网站带来的访客远多于平常、应用中许多访客打
 msgid "Pug asks for the openid, profile and email scopes, and your provider must send the email claim."
 msgstr "Pug 会请求 openid、profile 和 email 权限范围，你的身份提供商必须返回 email 声明。"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug can probably say around {day}."
+msgstr "Pug 大概在{day}前后可以得出结论。"
+
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug can probably say more around {day}."
 msgstr "{day}前后，Pug 大概能给出更多结论。"
@@ -11222,6 +11381,10 @@ msgstr "Pug 无法判断是什么让人们回来"
 #: src/pages/routegen/ideas/goal-idea.tsx
 msgid "Pug can't tell any more whether <0>your idea</0> about this holds up."
 msgstr "Pug 已无法判断<0>你对此的想法</0>是否成立。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug can't tell whether this helps"
+msgstr "Pug 无法判断这样做是否有帮助"
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here."
@@ -11251,13 +11414,26 @@ msgstr "Pug 会验证：与类似的人相比，第一天这样做的人是否�
 msgid "Pug checks whether visitors who do it {then} later that day more often than similar visitors."
 msgstr "Pug 会验证：与类似访客相比，这样做的访客当天稍后是否更可能 {then}。"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug compared them with similar people in two ways, and the two don't agree so far."
+msgstr "Pug 用两种方式将他们与类似的人作了比较，目前结果并不一致。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug compared them with similar people in two ways, and the two don't agree so far. If it stays that way, Pug will be sure around {day}."
+msgstr "Pug 用两种方式将他们与类似的人作了比较，目前结果并不一致。如果一直这样，Pug 会在{day}前后确定。"
+
 #: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/trying.tsx
 msgid "Pug compared them with similar people in two ways, and the two don't agree. More people won't settle it."
 msgstr "Pug 用两种方式将他们与类似的人作了比较，结果并不一致。即使人数更多，也无法得出结论。"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Pug couldn't confirm who this app is: its details are missing or invalid."
 msgstr "Pug 无法确认此应用的身份：它的信息缺失或无效。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug couldn't find out within a year."
+msgstr "Pug 在一年内未能得出结论。"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Pug couldn't load the app's details to confirm who it is. Try again in a moment."
@@ -11291,6 +11467,10 @@ msgstr "Pug 从{day}开始有事件数据。在此之前来过的人，在最初
 #: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
 msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
 msgstr "Pug 从{day}开始有此事件的数据。在此之前触发过的人，在最初几周会显示为新增。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Pug hasn't looked at this at night lately, so these numbers stay as they are."
+msgstr "Pug 最近没有在夜间检查这一项，因此这些数字不会变化。"
 
 #: src/pages/routegen/ideas/when-more.tsx
 msgid "Pug hasn't looked at this yet."
@@ -13017,11 +13197,11 @@ msgstr "注册数"
 msgid "Signups by week"
 msgstr "每周注册数"
 
-#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/crowds.tsx
 msgid "similar people who don't"
 msgstr "没有这样做的类似的人回来的比例"
 
-#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/crowds.tsx
 msgid "similar visitors who don't"
 msgstr "没有这样做的类似访客当天达成的比例"
 
@@ -14444,6 +14624,10 @@ msgstr "此看板已被删除，因此无法保存你的修改"
 msgid "This dashboard was deleted."
 msgstr "此看板已被删除。"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "This didn't help"
+msgstr "这样做没有帮助"
+
 #: src/lib/error-reasons.ts
 msgid "This domain was removed."
 msgstr "此域名已被移除。"
@@ -14985,6 +15169,10 @@ msgstr "现在判断什么能带来“{name}”还为时过早"
 msgid "Too early to say what leads to “{name}”. Until then:"
 msgstr "现在判断什么能带来“{name}”还为时过早。在那之前："
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Too early to say."
+msgstr "现在判断还为时过早。"
+
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few"
@@ -15013,6 +15201,10 @@ msgstr "人数太少，无法画出折线"
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Too few people have done any of these so far."
 msgstr "目前做过其中任何一项的人都太少。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Too few people to say."
+msgstr "人数太少，无法判断。"
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few so far"
@@ -15252,6 +15444,19 @@ msgstr "试用即将结束"
 msgid "Trial started"
 msgstr "试用已开始"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Tried before"
+msgstr "之前尝试过"
+
+#. placeholder {0}: CAME_TO[result] ?? 'stopped'
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Tried from {from} to {to}: {0, select, works {it looks like this works} no {this didn't help} unclear {Pug can't tell whether this helps} other {stopped before Pug could say}}."
+msgstr "{from} – {to}期间尝试过：{0, select, works {看来这样做有效} no {这样做没有帮助} unclear {Pug 无法判断这样做是否有帮助} other {在 Pug 得出结论之前已停止}}。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Tried on {from}, and stopped before Pug could say."
+msgstr "{from}尝试过，在 Pug 得出结论之前已停止。"
+
 #: src/pages/routegen/events/index.page.tsx
 msgid "Try adjusting filters or check a different time range"
 msgstr "请调整筛选条件或查看其他时间范围"
@@ -15270,6 +15475,10 @@ msgstr "请调整筛选条件或查看其他时间范围"
 #: src/pages/router.tsx
 msgid "Try again"
 msgstr "重试"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Try next"
+msgstr "接下来可以试"
 
 #: src/pages/shared-dashboard.tsx
 msgid "Try reloading it."
@@ -15290,6 +15499,10 @@ msgstr "接下来试试：让更多访客这样做"
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Trying again every few seconds."
 msgstr "每隔几秒会自动重试。"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Trying now"
+msgstr "正在尝试"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Tuesdays"
@@ -15972,6 +16185,14 @@ msgstr "访客：{locationLabel}"
 msgid "Visitors"
 msgstr "访客"
 
+#: src/pages/routegen/ideas/crowds.tsx
+msgid "visitors did it then"
+msgstr "访客当时这样做的比例"
+
+#: src/pages/routegen/ideas/crowds.tsx
+msgid "visitors do it now"
+msgstr "访客目前这样做的比例"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Visitors fell far below usual"
 msgstr "访客远少于平常"
@@ -16420,11 +16641,11 @@ msgstr "所有这样做过的人"
 msgid "who didn't get there"
 msgstr "未到达"
 
-#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/crowds.tsx
 msgid "who do it come back"
 msgstr "这样做的人回来的比例"
 
-#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/crowds.tsx
 msgid "who do it reach “{goal}” that day"
 msgstr "这样做的访客当天达成“{goal}”的比例"
 
@@ -16592,6 +16813,26 @@ msgstr "密码错误。请重试。"
 msgid "Yes"
 msgstr "是"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Yes, more than before."
+msgstr "是的，比之前多。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Yes: {did} of {of}, and {others} of {of} similar people who don't do it."
+msgstr "是的：每{of}人中有{did}人；没有这样做的类似的人中，每{of}人有{others}人。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Yes: {did} of {of}, and {others} of {of} similar visitors who don't do it."
+msgstr "是的：每{of}位中有{did}位；没有这样做的类似访客中，每{of}位有{others}位。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Yes: {now} of {of} new visitors, more than before."
+msgstr "是的：每{of}位新访客中有{now}位，比之前多。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "Yes: {now} of {of} visitors, more than before."
+msgstr "是的：每{of}位访客中有{now}位，比之前多。"
+
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts
 msgid "Yesterday"
@@ -16657,6 +16898,10 @@ msgstr "你为此项目选择了其他主题，因此显示的是该主题。"
 msgid "You send"
 msgstr "你发送的名称"
 
+#: src/pages/routegen/ideas/trying.tsx
+msgid "You tried to get more people to do this from {from} to {to}."
+msgstr "{from} – {to}期间，你尝试过让更多人这样做。"
+
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "You'd need a paid plan to add it again."
 msgstr "如果要重新添加它，则需要付费套餐。"
@@ -16704,6 +16949,10 @@ msgstr "你已使用 {account} 登录。"
 #: src/auth/link-question-screen.tsx
 msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
 msgstr "你已使用 {account} 登录。如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
+
+#: src/pages/routegen/ideas/trying.tsx
+msgid "You've been trying to get more people to do this since {day}"
+msgstr "自{day}起，你一直在尝试让更多人这样做"
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."

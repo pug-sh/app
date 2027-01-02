@@ -12,6 +12,7 @@ import { LARGE, NOTE, TEXT_BUTTON } from './look'
 import { askForPeopleAtom, type People } from './people'
 import { type NamedEvent, PersonPlaceholder, PersonRow } from './person-row'
 import { AimName } from './thing-name'
+import { lastResult } from './tries'
 import { isTooEarly } from './verdicts'
 
 // As many as the server sends at once.
@@ -30,9 +31,23 @@ const Lead = ({ aim, searching, name }: { aim: Aim<Goal>; searching: boolean; na
   const { ideas, search } = aim
   if (ideas.length === 0 && !search) return <Trans>No ideas about this yet. To find one:</Trans>
   if (!isTooEarly(ideas)) {
-    if (!search || !searching) return <Trans>Nothing stands out yet. For a new idea:</Trans>
+    // What somebody tried before can have worked.
+    const isElse = ideas.some(lastResult)
+    if (!search || !searching) {
+      return isElse ? (
+        <Trans>Nothing else stands out yet. For a new idea:</Trans>
+      ) : (
+        <Trans>Nothing stands out yet. For a new idea:</Trans>
+      )
+    }
     const tried = triedFor(aim)
-    return (
+    return isElse ? (
+      <Plural
+        value={tried}
+        one="Nothing else stands out yet. Pug tried # thing and keeps looking. For a new idea:"
+        other="Nothing else stands out yet. Pug tried # things and keeps looking. For a new idea:"
+      />
+    ) : (
       <Plural
         value={tried}
         one="Nothing stands out yet. Pug tried # thing and keeps looking. For a new idea:"

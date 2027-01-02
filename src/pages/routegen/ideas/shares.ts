@@ -22,15 +22,22 @@ const isEnough = (share: number, of: number) => {
 // It never says all of them short of that.
 const countOf = (share: number, of: number) => Math.min(Math.round(share * of), share < 1 ? of - 1 : of)
 
+// The first round number that is enough, and no more than there were people. Of fewer than 100 nobody tells a share.
+const sizeFor = (most: number, isFit: (of: number) => boolean) => {
+  const sizes = SIZES.filter(size => size <= most)
+  return sizes.find(isFit) ?? sizes.at(-1) ?? SIZES[0]
+}
+
 // A share as so many of the smallest round number of people that is enough. A count of 0 can be a few of more people.
-export const outOf = (share: number) => {
-  const of = SIZES.find(size => isEnough(share, size)) ?? MOST
+export const outOf = (share: number, most = MOST) => {
+  const of = sizeFor(most, size => isEnough(share, size))
   return { count: countOf(share, of), of }
 }
 
-// Two shares as so many of the same number of people, to stand side by side. Where one is ahead, they are never alike.
-export const pairOf = (did: number, others: number, isAhead = false) => {
+// Two shares as so many of the same number of people, to stand side by side. Where one is ahead, they are never alike,
+// unless there were too few people to tell them apart.
+export const pairOf = (did: number, others: number, isAhead = false, most = MOST) => {
   const isTold = (of: number) => !isAhead || countOf(did, of) !== countOf(others, of)
-  const of = SIZES.find(size => isEnough(did, size) && isEnough(others, size) && isTold(size)) ?? MOST
+  const of = sizeFor(most, size => isEnough(did, size) && isEnough(others, size) && isTold(size))
   return { did: countOf(did, of), others: countOf(others, of), of }
 }

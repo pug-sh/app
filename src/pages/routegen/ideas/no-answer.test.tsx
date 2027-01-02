@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { CALL, have } from '@/test/goals'
 import {
   at,
+  attempt,
   EXPORTED,
   haveIdeas,
   INVITED,
@@ -75,6 +76,19 @@ it('counts what it has tested where none of that is worth trying', async () => {
     'Pug tested 2 things that people do here. None of them is worth trying so far.',
   ])
   expect(namesIn('Not worth pushing')).toHaveLength(2)
+})
+
+// "Nothing stands out" beside "It looks like this works" would contradict itself.
+it('says that nothing else stands out where something was tried', async () => {
+  const before = (each: Idea, result: TryResult) =>
+    idea({ ...each, tries: [attempt({ endTime: at('2026-09-10'), result })] })
+  expect(await read([before(INVITED, TryResult.WORKS)])).toEqual(['Nothing else stands out yet'])
+  // What was tried says by itself what came of it.
+  const other = idea({ ...EXPORTED, id: 'i8', event: { kind: 'list_sorted' } })
+  expect(await read([before(EXPORTED, TryResult.DID_NOT_HELP), other])).toEqual([
+    'Nothing else stands out yet',
+    "Pug tested 1 thing that people do here. It isn't worth trying so far.",
+  ])
 })
 
 // It may be worth trying.
@@ -226,6 +240,16 @@ describe('on a page that a browser has translated', () => {
     await act(async () => store.set(loadIdeasAtom))
     expect(large().textContent).toBe(title)
     expect(large().nextElementSibling?.textContent).toMatch(text)
+  })
+
+  // By the same test, in which the key of what it says wouldn't change.
+  it('says that nothing else does once something was tried', async () => {
+    haveIdeas(EXPORTED)
+    const store = await mount()
+    translatePage(document.body)
+    haveIdeas(idea({ ...EXPORTED, tries: [attempt({ endTime: at('2026-09-10'), result: TryResult.DID_NOT_HELP })] }))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(large().textContent).toBe('Nothing else stands out yet')
   })
 
   it('speaks of the other choice', async () => {

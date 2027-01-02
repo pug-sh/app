@@ -53,6 +53,14 @@ it('counts two shares of the same number of people', () => {
   expect(pairOf(0.0009, 0.0004)).toEqual({ did: 9, others: 4, of: 10_000 })
 })
 
+// 12 of 1,000 would be made up where 250 came.
+it('counts no more people than there were', () => {
+  expect(outOf(0.012, 250)).toEqual({ count: 1, of: 100 })
+  expect(outOf(0.012, 1000)).toEqual({ count: 12, of: 1000 })
+  expect(pairOf(0.07, 0.012, true, 999)).toEqual({ did: 7, others: 1, of: 100 })
+  expect(pairOf(0.07, 0.012, true, 1000)).toEqual({ did: 70, others: 12, of: 1000 })
+})
+
 it('takes more people where a difference would be gone', () => {
   expect(pairOf(0.074, 0.066, true)).toEqual({ did: 74, others: 66, of: 1000 })
   expect(pairOf(0.074, 0.066)).toEqual({ did: 7, others: 7, of: 100 })

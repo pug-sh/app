@@ -70,6 +70,11 @@ const Compared = ({ shares, format, result }: Told) => {
   )
 }
 
+/** What lies between those who did it and others like them, in exact shares. */
+export const InShares = ({ verdict, ...told }: Told & { verdict: Verdict }) => (
+  <p>{verdict === Verdict.ONLY_KEEN ? <AtFirstSight {...told} /> : <Compared {...told} />}</p>
+)
+
 const dayOf = (time?: Timestamp) => {
   const date = tsToDate(time)
   return date ? fmtDate(date) : ''
@@ -139,7 +144,7 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
 
 // How it goes with those who came after somebody wrote it down, or after pug tried it by itself, whom nobody can have
 // looked at before. Once they are enough for an answer, the numbers are theirs.
-const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
+const Since = ({ idea, format, isTried }: { idea: Idea; format: Told['format']; isTried: boolean }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
   const day = dayOf(idea.createTime)
@@ -154,7 +159,8 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
       </p>
     )
   }
-  if (!later?.didCount) return null
+  // What came of the try stands above, and that is about those who came since too.
+  if (!later?.didCount || isTried) return null
 
   const did = Number(later.didCount)
   const needed = later.neededCount > 0n && formatCount(Number(later.neededCount))
@@ -190,8 +196,14 @@ export const Sentences = ({
   idea,
   result,
   format,
+  isTried = false,
   now = new Date(),
-}: { idea: Idea; now?: Date } & Omit<Told, 'shares'>) => {
+}: {
+  idea: Idea
+  // Whether it follows what came of a try, which has numbers of its own.
+  isTried?: boolean
+  now?: Date
+} & Omit<Told, 'shares'>) => {
   const { event, test } = idea
   if (!test) return null
 
@@ -203,8 +215,8 @@ export const Sentences = ({
     </p>
   )
   if (verdict === Verdict.NEEDS_MORE_PEOPLE) {
-    // Then that is what stands large.
-    if (!comparison?.didCount) return null
+    // Then that is what stands large, and nothing of it does beside a try.
+    if (!comparison?.didCount || isTried) return null
     return (
       <>
         <p className={FAINT}>
@@ -217,10 +229,13 @@ export const Sentences = ({
   }
 
   const sameKind = !!comparison?.othersSameKind
+  const { now: shares, before } = sharesOf(idea)
+  const ofEverybody = isTried && !before && <p>{t`Over all the months so far, also before you tried it:`}</p>
   // More people wouldn't help, and there is no number whose age matters.
   if (verdict === Verdict.CANNOT_TELL) {
     return (
       <>
+        {ofEverybody}
         <p>
           <Trans>
             Those who did this came back no more often than others like them, but clearly more often than others who
@@ -235,7 +250,6 @@ export const Sentences = ({
     )
   }
 
-  const { now: shares } = sharesOf(idea)
   const told = shares && { shares, format, result }
   // Keen people can only make an idea look better than it is.
   const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
@@ -244,9 +258,10 @@ export const Sentences = ({
   const limit = limitOf(idea)
   return (
     <>
+      {ofEverybody}
       {told && (
         <>
-          <p>{verdict === Verdict.ONLY_KEEN ? <AtFirstSight {...told} /> : <Compared {...told} />}</p>
+          <InShares verdict={verdict} {...told} />
           <p className={FAINT}>
             <LikeThem event={event} sameKind={sameKind} />
           </p>
@@ -261,7 +276,7 @@ export const Sentences = ({
       )}
       {times && <p>{times}</p>}
       {verdict === Verdict.HOLDS_UP && comparison && <Systems systems={comparison.systems} />}
-      <Since idea={idea} format={format} />
+      <Since idea={idea} format={format} isTried={isTried} />
       {step}
       {age && <p>{age}</p>}
       {result && test.cookielessCount > 0n && (

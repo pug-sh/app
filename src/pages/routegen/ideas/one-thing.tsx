@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import type { ReactNode, Ref } from 'react'
-import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { TryResult, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
 import LoadError from '@/components/load-error'
@@ -10,16 +10,16 @@ import { Button } from '@/components/ui/button'
 import { fmtDate } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, sentenceGap } from '@/lib/intl'
-import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
-import { Crowd } from './crowd'
+import { GetThere } from './crowds'
 import { Details, DetailsPlaceholder } from './details'
 import { runOf, type TestRun, testIdeaAtom, testRunsAtom } from './ideas.atoms'
 import { LARGE, TEXT_BUTTON, UNDER_LARGE } from './look'
 import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
-import { outOf, pairOf } from './shares'
+import { outOf } from './shares'
 import { AimName, ThingName } from './thing-name'
+import { Questions, TryCrowds, TryLead } from './trying'
 import { useWhole } from './use-whole'
 import { doNow, obstacleHere, obstacleNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
@@ -182,62 +182,6 @@ const Standing = ({
   )
 }
 
-const Group = ({
-  count,
-  of,
-  color,
-  className,
-  children,
-}: {
-  count: number
-  of: number
-  color: string
-  className?: string
-  children: ReactNode
-}) => {
-  const some = formatCount(count)
-  const all = formatCount(of)
-  return (
-    <div className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-y-3">
-      <p className={className}>
-        {/* Smaller on a phone and for the longest ones, or two in Chinese would run into each other. */}
-        <span
-          className={cn(
-            'block leading-8 break-keep',
-            of > 10_000 ? 'text-[min(1.25rem,5cqi)]' : 'text-[min(1.5rem,6cqi)]',
-          )}
-        >
-          <Trans context="so many people of a round number of them">
-            {some} of {all}
-          </Trans>
-        </span>{' '}
-        <span className="block text-sm">{children}</span>
-      </p>
-      <Crowd count={count} of={of} color={color} />
-    </div>
-  )
-}
-
-// Those who do it beside others like them, both with whoever gets there in the same colour.
-const Crowds = ({ idea, goal }: { idea: Idea; goal?: ReactNode }) => {
-  const { now: shares } = sharesOf(idea)
-  if (!shares) return null
-  const verdict = idea.test?.verdict
-  const differs = verdict === Verdict.HOLDS_UP || verdict === Verdict.OTHER_WAY
-  const { did, others, of } = pairOf(shares.did, shares.others, differs)
-  const color = getSeriesColor(idea.event?.kind ?? '').dot
-  return (
-    <div className="mt-7 grid grid-cols-[repeat(2,minmax(0,--spacing(41.5)))] grid-rows-[auto_auto] gap-x-14 @max-[24rem]:gap-x-5">
-      <Group count={did} of={of} color={color}>
-        {goal ? <Trans>who do it reach “{goal}” that day</Trans> : <Trans>who do it come back</Trans>}
-      </Group>
-      <Group count={others} of={of} color={color} className="text-muted-foreground">
-        {goal ? <Trans>similar visitors who don't</Trans> : <Trans>similar people who don't</Trans>}
-      </Group>
-    </div>
-  )
-}
-
 /** One idea, large: what to do about it, how many do it, and what comes with it. */
 export const OneThing = ({
   thing,
@@ -273,6 +217,7 @@ export const OneThing = ({
 }) => {
   const { idea, isFound, pile } = thing
   const { test } = idea
+  const attempt = thing.trying ?? thing.tried
   const whole = useWhole(thing)
   const can = useCan()
   const run = runOf(idea, useAtomValue(testRunsAtom))
@@ -282,11 +227,14 @@ export const OneThing = ({
   const obstacle = obstacleNow(idea, here, now)
   const day = isToldBeside && here?.is === 'new' ? fmtDate(here.answers) : undefined
   const isUntested = !test || obstacle === 'early'
-  const canTest = isUntested && !isFound && run !== 'running' && can('update', 'idea')
-  const hasAnswer = !isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE
+  // A test wouldn't move on what somebody tries.
+  const canTest = isUntested && !attempt && !isFound && run !== 'running' && can('update', 'idea')
+  const hasAnswer = !!attempt || (!isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE)
 
   // What a test changes is written anew, since a page translator would keep the words from before it.
   const tested = String(test?.testTime?.seconds)
+  const { now: shares } = sharesOf(idea)
+  const differs = test?.verdict === Verdict.HOLDS_UP || test?.verdict === Verdict.OTHER_WAY
 
   let testLabel = t`Test now`
   if (run) testLabel = t`Try again`
@@ -297,7 +245,8 @@ export const OneThing = ({
 
   return (
     <>
-      {test?.verdict !== Verdict.UNSPECIFIED && (
+      {attempt && <TryLead attempt={attempt} now={now} />}
+      {!attempt && test?.verdict !== Verdict.UNSPECIFIED && (
         <p className="mb-1.5 text-sm text-muted-foreground">
           <span key={tested}>{leadOf(thing, goal, isFirst)}</span>
         </p>
@@ -306,18 +255,31 @@ export const OneThing = ({
         <ThingName idea={idea} goal={thing.goal} />
       </h2>
       <div role="status" className={UNDER_LARGE}>
-        <Standing
-          key={tested}
-          thing={thing}
-          goal={goal}
-          run={run}
-          obstacle={obstacle}
-          day={day}
-          nightly={nightly}
-          now={now}
-        />
+        {attempt ? (
+          <Questions attempt={attempt} goal={goal} nightly={nightly} now={now} />
+        ) : (
+          <Standing
+            key={tested}
+            thing={thing}
+            goal={goal}
+            run={run}
+            obstacle={obstacle}
+            day={day}
+            nightly={nightly}
+            now={now}
+          />
+        )}
       </div>
-      {!isUntested && hasNumbers(thing) && <Crowds key={tested} idea={idea} goal={goal} />}
+      {attempt && <TryCrowds idea={idea} attempt={attempt} goal={goal} />}
+      {!attempt && !isUntested && hasNumbers(thing) && shares && (
+        <GetThere
+          key={tested}
+          shares={shares}
+          differs={differs}
+          color={getSeriesColor(idea.event?.kind ?? '').dot}
+          goal={goal}
+        />
+      )}
       <div className="mt-7 flex flex-wrap items-center gap-4 print:hidden">
         {canTest && (
           <Button
@@ -341,12 +303,13 @@ export const OneThing = ({
           goal={thing.goal}
           goalId={goalId}
           isFound={isFound}
+          attempt={attempt}
           failure={
             whole.hasFailed && (
               <LoadError message={t`Couldn't load everything about this`} retry={whole.ask} disabled={whole.isAsking} />
             )
           }
-          canSet={pile === 'worth'}
+          canSet={pile === 'worth' && attempt?.result !== TryResult.DID_NOT_HELP}
           run={isUntested ? undefined : run}
           isUntested={isUntested}
           nightly={nightly}

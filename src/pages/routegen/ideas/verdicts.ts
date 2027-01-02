@@ -7,6 +7,7 @@ import {
   type Idea,
   type IdeaTest,
   type Search,
+  type Try,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { fmtDate, startOfDay } from '@/lib/date-presets'
@@ -25,7 +26,8 @@ export interface Shares {
   rest: number
 }
 
-const sharesIn = (comparison?: Comparison): Shares | undefined =>
+/** None while there are too few people to say. */
+export const sharesIn = (comparison?: Comparison): Shares | undefined =>
   comparison && isFieldSet(comparison, ComparisonSchema.field.reachedShare)
     ? {
         did: comparison.reachedShare,
@@ -35,13 +37,16 @@ const sharesIn = (comparison?: Comparison): Shares | undefined =>
       }
     : undefined
 
-// The shares that are shown, and those from before the idea was written down. None where they would only look like an
-// answer: with too few people, whatever lies between them could be chance, and where Pug can't tell, a second comparison
-// contradicts them.
-export const sharesOf = ({ test }: Idea) => {
-  if (!test || test.verdict === Verdict.NEEDS_MORE_PEOPLE || test.verdict === Verdict.CANNOT_TELL) return {}
-  return { now: sharesIn(test.comparison), before: sharesIn(test.earlierComparison) }
-}
+// None are shown where they would only look like an answer: with too few people, whatever lies between them could be
+// chance, and where Pug can't tell, a second comparison contradicts them.
+const isAnswer = (verdict: Verdict) => verdict !== Verdict.NEEDS_MORE_PEOPLE && verdict !== Verdict.CANNOT_TELL
+
+// The shares that are shown, and those from before the idea was written down.
+export const sharesOf = ({ test }: Idea) =>
+  test && isAnswer(test.verdict) ? { now: sharesIn(test.comparison), before: sharesIn(test.earlierComparison) } : {}
+
+/** The same of those who came since somebody began to try it. */
+export const sharesSince = ({ verdict, comparison }: Try) => (isAnswer(verdict) ? sharesIn(comparison) : undefined)
 
 // Of everybody a test looked at, those who did it. Once they are enough, its comparison is about those alone who came after
 // the idea was written down, with the others in a second one. That one stays from an older test where all came after it.
@@ -93,14 +98,19 @@ export const monthsOf = (idea: Idea) => {
   return sharesOf(idea).now && months.length > 1 ? months : []
 }
 
+// The first sight is told of only where it misleads.
+const firstSightOf = (shares?: Shares, verdict?: Verdict) =>
+  shares && verdict === Verdict.ONLY_KEEN ? [shares.allDid, shares.rest] : []
+
 // Every share that an idea shows, closed or open, and none that it doesn't: a rare one would give digits to all of
 // them.
-export const allSharesOf = (idea: Idea) => {
+export const allSharesOf = (idea: Idea, attempt?: Try) => {
   const { now, before } = sharesOf(idea)
+  const since = attempt && sharesSince(attempt)
   return [
-    ...[now, before].flatMap(shares => (shares ? [shares.did, shares.others] : [])),
-    // The first sight is told of only where it misleads.
-    ...(now && idea.test?.verdict === Verdict.ONLY_KEEN ? [now.allDid, now.rest] : []),
+    ...[now, before, since].flatMap(shares => (shares ? [shares.did, shares.others] : [])),
+    ...firstSightOf(now, idea.test?.verdict),
+    ...firstSightOf(since, attempt?.verdict),
     ...monthsOf(idea).flatMap(({ reachedShare, othersReachedShare }) => [reachedShare, othersReachedShare]),
   ]
 }
