@@ -43,6 +43,7 @@ import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { savedKind } from '@/lib/saved-events'
+import { clickFound } from '@/test/click-found'
 import { refusedBecause } from '@/test/rpc-errors'
 import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
@@ -581,7 +582,7 @@ describe('saving a dashboard', () => {
       )
       fireEvent.click(screen.getByText('Open Checkout'))
       fireEvent.click(await screen.findByRole('button', { name: 'Breakdown' }))
-      await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /^payment_method/ })))
+      await clickFound(screen.findByRole('option', { name: /^payment_method/ }))
       const draft = () => store.get(draftAtomFamily(board.id))?.draft
       return { ...events, spec: () => specOf(draft()), icon: () => draft()?.tiles[0]?.header?.icon }
     }

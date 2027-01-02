@@ -13,6 +13,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListResponseSchema, SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { clickFound } from '@/test/click-found'
 import { refusedBecause } from '@/test/rpc-errors'
 import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
@@ -125,7 +126,7 @@ const open = async ({ role = OrgRole.MEMBER, held = projects } = {}) => {
 const item = () => screen.queryByRole('menuitem', { name: 'Copy to project' })
 const pick = async (name: string) => {
   fireEvent.click(item() as HTMLElement)
-  await act(async () => fireEvent.click(await screen.findByRole('option', { name })))
+  await clickFound(screen.findByRole('option', { name }))
 }
 
 it('swaps the menu for the other projects', async () => {

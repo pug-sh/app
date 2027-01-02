@@ -37,6 +37,7 @@ import { activeOrgAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { clickFound } from '@/test/click-found'
 import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -1701,7 +1702,7 @@ describe('copying and pasting', () => {
   const elsewhere = (text: string) => text.replace('"projectId": "p1"', '"projectId": "p2"')
   const menuItem = async (menu: string, name: string) => {
     fireEvent.click(await screen.findByRole('button', { name: menu }))
-    await act(async () => fireEvent.click(await screen.findByRole('menuitem', { name })))
+    await clickFound(screen.findByRole('menuitem', { name }))
   }
   const drawn = () => document.querySelectorAll('[data-tile-stack-item]').length
   const events = (...names: string[]) =>
@@ -1823,7 +1824,8 @@ describe('copying and pasting', () => {
     await menuItem('Tile menu', 'Copy tile')
     await paste(elsewhere(clipboard))
     fireEvent.click(screen.getByRole('button', { name: /^signup event/ }))
-    await act(async () => fireEvent.keyDown(await screen.findByRole('combobox'), { key: 'Escape' }))
+    const search = await screen.findByRole('combobox')
+    await act(async () => void fireEvent.keyDown(search, { key: 'Escape' }))
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     fireEvent.keyDown(screen.getByRole('form'), { key: 'Escape' })
     expect(screen.queryByRole('form')).toBeNull()
