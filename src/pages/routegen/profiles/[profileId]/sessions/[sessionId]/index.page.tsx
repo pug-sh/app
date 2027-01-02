@@ -64,6 +64,7 @@ const SessionSummary = ({
   distinctId,
   events,
   rows,
+  assistant,
   truncated,
   loading,
 }: {
@@ -71,6 +72,7 @@ const SessionSummary = ({
   distinctId: string
   events: ActivityEvent[]
   rows: Row[]
+  assistant: ReturnType<typeof assistantOf>
   truncated: boolean
   loading: boolean
 }) => {
@@ -82,7 +84,6 @@ const SessionSummary = ({
   const duration = active.length > 0 && startTime && endTime ? endTime.getTime() - startTime.getTime() : 0
   const lasted = duration > 0 ? formatDuration(duration) : '–'
   const uniqueKinds = new Set(active.map(e => e.kind)).size
-  const assistant = assistantOf(events)
 
   const firstAuto = dated.at(-1)?.autoProperties
   const platform = platformOf(firstAuto)
@@ -335,7 +336,9 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
   const rows = useMemo(() => storyOf(events), [events])
   const heldBack = events.length - timelineShown
   const cap = formatCount(SESSION_EVENT_CAP)
-  const journey = session ? <JourneyView rows={rows} assistant={assistantOf(events)} /> : <JourneySkeleton />
+  // One that is cut may be missing the page view that makes it a visit.
+  const assistant = truncated ? undefined : assistantOf(events)
+  const journey = session ? <JourneyView rows={rows} assistant={assistant} /> : <JourneySkeleton />
 
   if (!project) return <NoProject title={t`Session`} icon={Timer} />
 
@@ -356,6 +359,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
             distinctId={profileId}
             events={events}
             rows={rows}
+            assistant={assistant}
             truncated={truncated}
             loading={!session}
           />

@@ -419,4 +419,17 @@ describe("an assistant's session", () => {
     expect(screen.queryByText('Claude')).toBeNull()
     expect(screen.getByText('Firefox')).toBeTruthy()
   })
+
+  // What is missing can be the page view that makes it a visit.
+  it('is not taken for one when its start is missing', async () => {
+    getActivityFeed.mockImplementation(async ({ pageSize }) =>
+      create(GetActivityFeedResponseSchema, {
+        events: Array.from({ length: pageSize }, (_, i) => call(5000 - i)),
+        nextPageToken: 'more',
+      }),
+    )
+    await mount('/journey')
+    expect(screen.getByText(CUT)).toBeTruthy()
+    expect(screen.queryByText('Claude')).toBeNull()
+  }, 15_000)
 })

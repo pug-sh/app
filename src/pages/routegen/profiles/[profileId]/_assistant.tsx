@@ -2,7 +2,7 @@ import { Trans } from '@lingui/react/macro'
 import { Sparkle } from 'lucide-react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activeOf } from '@/lib/passive-events'
-import { structGet } from '@/lib/struct'
+import { structFirst } from '@/lib/struct'
 import { cn } from '@/lib/utils'
 
 // An assistant says its own name, and these go by another one. Any other shows as it calls itself.
@@ -15,12 +15,15 @@ const KNOWN_AS = new Map([
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
-// The assistant that did all of a session for somebody, for where only the session's events are there, newest first. One
-// thing they did themselves makes it a visit. The list of sessions has it from the server, whose rule this repeats.
+// By the kind as it was sent, as the server goes by it.
+export const isAssistantCall = ({ kind, passive }: ActivityEvent) => !passive && kind.startsWith('mcp_')
+
+// The assistant that did all of a session for somebody, for the page that has all of its events, newest first. One thing
+// they did themselves makes it a visit. Any other page has it from the server, whose rule this repeats.
 export const assistantOf = (events: ActivityEvent[]) => {
   const active = activeOf(events)
-  if (active.length === 0 || !active.every(({ kind }) => kind.startsWith('mcp_'))) return undefined
-  const names = active.map(({ customProperties }) => structGet(customProperties, 'clientName'))
+  if (active.length === 0 || !active.every(isAssistantCall)) return undefined
+  const names = active.map(({ customProperties }) => structFirst(customProperties, ['clientName', 'client_name']))
   return { name: names.find(Boolean) ?? '' }
 }
 

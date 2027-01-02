@@ -19,6 +19,20 @@ describe('assistantOf', () => {
       ],
       { name: 'claude-ai' },
     ],
+    // As the cards read a field: the camelCase spelling is it, unless that one is empty.
+    [
+      'by either spelling of its name',
+      [
+        event('mcp_tool_called', { clientName: '', client_name: 'Acme' }),
+        event('mcp_tool_called', { clientName: 'claude-ai' }),
+      ],
+      { name: 'Acme' },
+    ],
+    [
+      'by the camelCase spelling where both have a name',
+      [event('mcp_tool_called', { clientName: 'claude-ai', client_name: 'Acme' })],
+      { name: 'claude-ai' },
+    ],
     ["without a name when it doesn't say", [event('mcp_prompt_used')], { name: '' }],
     [
       'whatever passive events came in between',

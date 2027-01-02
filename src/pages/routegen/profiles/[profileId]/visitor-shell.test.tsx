@@ -56,17 +56,17 @@ const session = (id: string, eventCount: number, bot = false, startedAt = start)
 })
 
 // Passive events are in no session, so how many there are besides is said on its own.
-type Seen = { passive?: number; firstSeen?: Date; lastSeen?: Date | null; newest?: Date }
+type Seen = { passive?: number; firstSeen?: Date; lastSeen?: Date | null; newest?: Date; newestIsBot?: boolean }
 const respond = (
   sessions: ReturnType<typeof session>[],
-  { passive = 0, firstSeen = start, lastSeen = start, newest = start }: Seen = {},
+  { passive = 0, firstSeen = start, lastSeen = start, newest = start, newestIsBot = false }: Seen = {},
 ) => {
   getProfileSessions.mockResolvedValue(create(GetProfileSessionsResponseSchema, { sessions }))
   const latest = {
     distinctId: VISITOR,
     kind: 'page_view',
     occurTime: timestampFromDate(newest),
-    autoProperties: { $browser: 'Chrome', $city: 'Bengaluru', $country: 'IN' },
+    autoProperties: { $browser: 'Chrome', $city: 'Bengaluru', $country: 'IN', ...(newestIsBot && { $bot: 'true' }) },
   }
   const totalEvents = sessions.reduce((sum, { eventCount }) => sum + eventCount, BigInt(passive))
   getActivityFeed.mockResolvedValue(create(GetActivityFeedResponseSchema, { events: totalEvents ? [latest] : [] }))
@@ -218,6 +218,18 @@ describe('cookieless visitor shell', () => {
     [[false, true], false],
   ])('marks sessions %j as automated: %s', async (bots, automated) => {
     respond(bots.map((bot, i) => session(`session-${i}`, 1, bot)))
+    await renderShell(`/p/p1/profiles/${VISITOR}/events`)
+
+    await headerLoaded()
+    expect(screen.queryByText('Automated traffic') !== null).toBe(automated)
+  })
+
+  // Passive events are in no session, so without one only the events themselves say it.
+  it.each([
+    ['no session', [], true],
+    ['a session of their own', [session('aaaaaaaa-1', 3)], false],
+  ])('takes a newest event of a bot for automated traffic beside %s: %s', async (_, sessions, automated) => {
+    respond(sessions, { passive: 1, newestIsBot: true })
     await renderShell(`/p/p1/profiles/${VISITOR}/events`)
 
     await headerLoaded()

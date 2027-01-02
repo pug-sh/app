@@ -6,8 +6,8 @@ import { computeSessionLanes } from './index.page'
 const event = (sessionId: string, referrerDomain = '') =>
   create(ActivityEventSchema, { sessionId, autoProperties: { $referrerDomain: referrerDomain } })
 const passive = (sessionId: string) => create(ActivityEventSchema, { sessionId, passive: true })
-const byAssistant = (sessionId: string, name?: string, kind = 'mcp_tool_called') =>
-  create(ActivityEventSchema, { sessionId, kind, customProperties: name ? { clientName: name } : {} })
+const byAssistant = (sessionId: string, clientName = '') =>
+  create(ActivityEventSchema, { sessionId, kind: 'mcp_tool_called', customProperties: { clientName } })
 
 describe('session lane referrer', () => {
   // Ordered newest-first, as the feed returns them.
@@ -59,15 +59,15 @@ describe('passive events', () => {
   })
 })
 
+// The rest of a session can be on another day, on the next page or behind a filter.
 describe('what an assistant did', () => {
-  it('has the name of the assistant on its lane, and a visit has none', () => {
-    const lanes = computeSessionLanes([
-      byAssistant('chat', undefined, 'mcp_resource_read'),
-      event('visit'),
-      byAssistant('chat', 'claude-ai'),
-    ])
+  it("has the server's name for it on its lane, whatever the events there look like", () => {
+    const lanes = computeSessionLanes(
+      [byAssistant('chat'), byAssistant('visit', 'claude-ai'), byAssistant('chat', 'claude-ai')],
+      new Map([['chat', { name: 'openai-mcp' }]]),
+    )
     expect(lanes.map(({ sessionId, assistant }) => [sessionId, assistant?.name])).toEqual([
-      ['chat', 'claude-ai'],
+      ['chat', 'openai-mcp'],
       ['visit', undefined],
     ])
   })
