@@ -7477,10 +7477,6 @@ msgstr "让 AI 助手读取内容"
 msgid "Have an AI assistant use a tool"
 msgstr "让 AI 助手使用工具"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Have an idea of your own?"
-msgstr "有自己的想法？"
-
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
 msgstr "账单支付失败"
@@ -8431,7 +8427,6 @@ msgid "Let people view this dashboard without an account."
 msgstr "让他人无需账号即可查看此看板。"
 
 #: src/pages/routegen/ideas/idea-form.tsx
-#: src/pages/routegen/ideas/pile-lists.tsx
 msgid "Let Pug test it"
 msgstr "让 Pug 验证"
 
@@ -14015,6 +14010,10 @@ msgstr "立即验证"
 #: src/pages/routegen/ideas/test-item.tsx
 msgid "Test this"
 msgstr "验证想法"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Test your own idea"
+msgstr "验证自己的想法"
 
 #: src/pages/routegen/ideas/details.tsx
 msgid "Tested just now."

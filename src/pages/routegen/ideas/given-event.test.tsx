@@ -37,6 +37,7 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 
 const TEST_IT = 'Let Pug test it'
+const OPEN_FORM = 'Test your own idea'
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
 const form = () => screen.queryByRole('form')
@@ -186,7 +187,7 @@ describe('an address with an event', () => {
     await press('Cancel')
     expect(form()).toBeNull()
 
-    await press(TEST_IT)
+    await press(OPEN_FORM)
 
     expect(button('Pick a page')).toBeTruthy()
   })

@@ -74,6 +74,63 @@ it('has one thing to try, and beside it what else there is', async () => {
   expect(namesIn("Can't say yet")).toEqual(['Theme changed'])
 })
 
+// However long the lists are, and on a phone they come after everything else.
+describe('the way to an idea of your own', () => {
+  const way = () => screen.queryByRole<HTMLButtonElement>('button', { name: 'Test your own idea' })
+  const QUESTION = 'What do you think brings people back?'
+
+  it('stands first on the page', async () => {
+    haveIdeas(INVITED, EXPORTED)
+    await mount()
+    expect(screen.getAllByRole('button')[0]).toBe(way())
+    await press('Test your own idea')
+    expect(large().textContent).toBe(QUESTION)
+  })
+
+  it('is there from the start, and can be pressed once the page is', async () => {
+    const { call, land } = held()
+    ideasRPC.list.mockReturnValue(call)
+    await mount()
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(way()?.disabled).toBe(true)
+
+    await land(ideasAnswer([INVITED]))
+    expect(way()?.disabled).toBe(false)
+  })
+
+  it('makes way for the form, and has the focus again after it', async () => {
+    haveIdeas(INVITED)
+    await mount()
+    await press('Test your own idea')
+    expect(way()?.disabled).toBe(true)
+    expect(way()?.classList).toContain('invisible')
+
+    await press('Cancel')
+    expect(way()?.disabled).toBe(false)
+    expect(way()?.classList).not.toContain('invisible')
+    expect(document.activeElement).toBe(way())
+  })
+
+  it('makes way for it where the page begins with the form', async () => {
+    haveIdeas()
+    await mount()
+    expect(large().textContent).toBe(QUESTION)
+    expect(way()?.classList).toContain('invisible')
+  })
+
+  it('is not there for who may only look', async () => {
+    haveIdeas(INVITED)
+    await mount(inAcme(OrgRole.VIEWER))
+    expect(way()).toBeNull()
+  })
+
+  it('is not there on a server without ideas', async () => {
+    ideasRPC.list.mockRejectedValue(new ConnectError('no', Code.Unimplemented))
+    await mount()
+    expect(way()).toBeNull()
+  })
+})
+
 describe('what somebody wants more of', () => {
   it('is coming back, a goal, or what else an idea is about', async () => {
     have(PRICING, CALL)

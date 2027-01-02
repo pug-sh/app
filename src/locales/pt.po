@@ -7477,10 +7477,6 @@ msgstr "Ler algo via assistente de IA"
 msgid "Have an AI assistant use a tool"
 msgstr "Usar uma ferramenta via assistente de IA"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Have an idea of your own?"
-msgstr "Tem uma ideia sua?"
-
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
 msgstr "Ter uma falha no pagamento de uma fatura"
@@ -8431,7 +8427,6 @@ msgid "Let people view this dashboard without an account."
 msgstr "Permita que outras pessoas vejam este painel sem ter conta."
 
 #: src/pages/routegen/ideas/idea-form.tsx
-#: src/pages/routegen/ideas/pile-lists.tsx
 msgid "Let Pug test it"
 msgstr "Testar com o Pug"
 
@@ -14015,6 +14010,10 @@ msgstr "Testar agora"
 #: src/pages/routegen/ideas/test-item.tsx
 msgid "Test this"
 msgstr "Testar uma ideia"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "Test your own idea"
+msgstr "Testar uma ideia sua"
 
 #: src/pages/routegen/ideas/details.tsx
 msgid "Tested just now."

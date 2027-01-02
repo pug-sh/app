@@ -124,7 +124,7 @@ describe('a few people who got there', () => {
 
     expect(lines()).toEqual(['No ideas about this yet. To find one:', FIRST_DAY])
     expect(names()).toEqual(['Mira Lund'])
-    expect(screen.getByRole('button', { name: 'Let Pug test it' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Test your own idea' })).toBeTruthy()
   })
 
   it('stand there for a new idea where nothing stands out', async () => {
@@ -185,7 +185,7 @@ describe('a few people who got there', () => {
     haveJourneys(MIRA)
     await mount(inAcme(OrgRole.VIEWER))
     expect(names()).toEqual(['Mira Lund'])
-    expect(screen.queryByRole('button', { name: 'Let Pug test it' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Test your own idea' })).toBeNull()
   })
 })
 
@@ -603,12 +603,12 @@ describe('an idea of your own', () => {
     haveIdeas()
     haveJourneys(MIRA)
     await mount()
-    await press('Let Pug test it')
+    await press('Test your own idea')
     expect(large().textContent).toBe(QUESTION)
 
     await press('Cancel')
     expect(names()).toEqual(['Mira Lund'])
-    expect(document.activeElement?.textContent).toBe('Let Pug test it')
+    expect(document.activeElement?.textContent).toBe('Test your own idea')
     expect(ideasRPC.listJourneys).toHaveBeenCalledOnce()
   })
 

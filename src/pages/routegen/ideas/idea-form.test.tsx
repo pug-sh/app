@@ -47,6 +47,7 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 
 const TEST_IT = 'Let Pug test it'
+const OPEN_FORM = 'Test your own idea'
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: named(name) })
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
 const form = () => screen.queryByRole('form')
@@ -80,7 +81,7 @@ const openIn = (...events: string[]) => {
 // Beside what the project has tried already.
 const openBeside = async (...events: string[]) => {
   const store = await openIn(...events)
-  await press(TEST_IT)
+  await press(OPEN_FORM)
   return store
 }
 
@@ -494,9 +495,9 @@ describe('writing it down', () => {
     fireEvent.keyDown(form() as HTMLElement, { key: 'Escape' })
     expect(form()).toBeNull()
     expect(large().textContent).toBe('Nothing stands out yet')
-    expect(document.activeElement).toBe(button(TEST_IT))
+    expect(document.activeElement).toBe(button(OPEN_FORM))
 
-    await press(TEST_IT)
+    await press(OPEN_FORM)
     await press('Cancel')
     expect(form()).toBeNull()
     expect(ideasRPC.create).not.toHaveBeenCalled()
